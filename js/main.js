@@ -1,0 +1,529 @@
+// 進行と画面。判定は logic.js、描画は world.js に任せる。
+import { ZONES, FACTS, ENDINGS, TUNING, PASSERBY, FORK, unease } from './data.js';
+import { createState, pickVariant, applyChoice, pickFarewell, pickAftermath, tick, tryRun, tooClose, hesitate, chaseLine, atFork, applyFork, currentNode, canRun } from './logic.js';
+import { createWorld, PATH_LENGTH, ZONE_START, zoneAt, setRoute } from './world.js';
+import { createAudio } from './audio.js';
+import { cadence } from './figure.js';
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const STORE_KEY = 'shiriai.endings';
+const WALK_KEY = 'shiriai.walk';
+const START_S = 3;
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存なしで続ける */ } } };
+
+const audio = createAudio();
+const game = {
+  phase: 'title', st: createState(), s: START_S, speed: 0, run: 0,
+  shownDist: TUNING.startDistance, look: 0, lookTarget: 0, gaze: 0.3,
+  mode: 'walk', talking: false, userYaw: 0, userPitch: 0, dragging: false,
+  lampDim: 1, clock: 0, waits: [], choice: null, runHold: 0, zone: -1, strPhase: 0, bob: 0,
+  chase: false, flee: false, step: 0, pair: null, pairK: 0, inNode: false, shownIn: -1, glance: 0,
+  faceDrop: 0, reveal: 0, revealHold: 0, unease: 0, turnPhase: '', pan: 0.4, zoneUntil: 0, surge: 0, extraStep: 0, stutter: 6, wasMoving: false, quote: null, ending: null, paused: false, walk: { cps: [], done: true },
+};
+const CANCEL = Symbol('cancel');
+const zoneIdx = () => { const z = zoneAt(game.s); return z === 3 && game.st.route === 'detour' ? 4 : z; };
+
+// ───────── 時間待ち（ゲーム内時間で進む） ─────────
+function wait(sec, run) {
+  return new Promise((res, rej) => game.waits.push({ at: game.clock + sec, run, res, rej }));
+}
+function until(cond, run) {
+  return new Promise((res, rej) => game.waits.push({ cond, run, res, rej }));
+}
+function pumpWaits() {
+  game.waits = game.waits.filter((w) => {
+    if (w.run !== game.run) { w.rej(CANCEL); return false; }
+    if (w.cond ? w.cond() : game.clock >= w.at) { w.res(); return false; }
+    return true;
+  });
+}
+
+// ───────── 字幕と選択肢 ─────────
+async function say(text, run, who = '') {
+  const el = $('line');
+  $('who').textContent = who;
+  $('reply').textContent = '';
+  el.textContent = ''; el.classList.add('on');
+  game.talking = true;
+  for (let i = 1; i <= text.length; i++) {
+    el.textContent = text.slice(0, i);
+    if (i % 2) voice(who);
+    await wait(/[、。…?!]/.test(text[i - 1]) ? 0.2 : 0.055, run);
+  }
+  game.talking = false;
+  await wait(0.45, run);
+}
+const voice = (who) => (who ? audio.blip(false, -0.45, 0.6, 1.7) : audio.blip(game.st.attitude >= 70, game.pan, 1 - game.shownDist / 100));
+
+// 黙っている相手に、間を突く。選択肢は出したまま、台詞だけが差し替わる。
+async function nudge(text, c, run) {
+  const el = $('line');
+  try {
+    el.textContent = ''; el.classList.add('on'); await wait(0.35, run);
+    game.talking = true;
+    for (let i = 1; i <= text.length && game.choice === c; i++) { el.textContent = text.slice(0, i); if (i % 2) voice(''); await wait(/[、。…?]/.test(text[i - 1]) ? 0.18 : 0.06, run); }
+  } catch (e) { if (e !== CANCEL) throw e; }
+  if (game.choice === c || !game.choice) game.talking = false;
+  if (!game.choice && el.classList.contains('on') && !el.textContent) el.textContent = text;
+}
+function clearLines() { $('who').textContent = ''; $('line').classList.remove('on'); $('line').textContent = ''; $('reply').textContent = ''; }
+
+function choose(variant, limit, run) {
+  const box = $('choices');
+  box.innerHTML = '';
+  // 並びは毎回変える。種類は書かないので、台詞を読んで選ぶ
+  const order = variant.choices.map((_, i) => i);
+  if (!variant.fixed) for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  order.forEach((o, i) => {
+    const c = variant.choices[o];
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'choice'; b.dataset.i = i;
+    b.innerHTML = `<span class="key">${i + 1}</span><span class="say"></span>`;
+    b.querySelector('.say').textContent = c.text;
+    box.appendChild(b);
+  });
+  $('hud-choices').classList.add('on');
+  return new Promise((res, rej) => {
+    limit += TUNING.hesitate.extra;
+    game.choice = { res, deadline: game.clock + limit, limit, at: game.clock, stage: 0, run, n: variant.choices.length, order, nudge: variant.nudge };
+    game.waits.push({
+      run, rej: (e) => { closeChoices(); rej(e); }, res: () => { if (game.choice) pickChoice(-1); },
+      cond: () => !game.choice || game.clock >= game.choice.deadline,
+    });
+  });
+}
+function closeChoices() { game.choice = null; $('hud-choices').classList.remove('on'); }
+function pickChoice(i) {
+  const c = game.choice;
+  if (!c || i >= c.n || game.paused) return;
+  if (i >= 0) audio.tick();
+  closeChoices();
+  c.res(i < 0 ? -1 : c.order[i]);
+}
+
+// ───────── 会話の進行 ─────────
+async function conversation(run) {
+  const st = game.st;
+  try {
+    if (st.nodeIdx === 0) {
+      hint('仕事帰り。後ろの足音が、さっきから同じ歩幅でついてくる。', 4.2);
+      await wait(2.6, run);
+    } else await wait(1.2, run);
+    for (;;) {
+      checkpoint();
+      if (atFork(st)) { if (await fork(run)) return; continue; }
+      const node = currentNode(st);
+      if (!node) return;
+      const at = ZONE_START[node.zone] + node.at * ZONES[node.zone].length;
+      await until(() => game.s >= at, run);
+      const v = pickVariant(node, st);
+      game.inNode = true;
+      game.lookTarget = 1; game.gaze = 1;
+      await say(v.text, run);
+      game.lookTarget = innerWidth < innerHeight ? 0.98 : 0.8;
+      if (st.nodeIdx === 0) hint('見覚えは、ない。……忘れているだけ、かもしれない。', 7);
+      const idx = await choose(v, node.timeLimit, run);
+      const r = applyChoice(st, node, v, idx);
+      game.inNode = false; game.talking = false;
+      game.surge = 1.2;
+      // 拒まれた瞬間と、はぐらかしに気づいた瞬間、笑顔が一度消えて街の音が止む
+      // 顔がはっきり見えるのは、その区間で最初に拒んだ瞬間だけ
+      if (r.type === 'deny' && game.shownIn !== node.zone) { game.revealHold = 2.1; game.shownIn = node.zone; }
+      if (!r.passed && !r.held && (r.type === 'deny' || r.type === 'callout' || r.reply?.warn)) { game.faceDrop = r.reply?.warn ? 1.6 : 0.9; audio.hush(r.reply?.warn ? 4.5 : 2.6 + st.attitude / 40); }
+      snapshot();
+      $('reply').textContent = r.playerText;
+      game.lookTarget = 1;
+      await wait(1.5, run);
+      if (r.passed) { await passBy(run); } else if (r.covered) { await cover(r.covered, run); } else if (r.reply && r.reply.text) { await say(r.reply.text, run); await wait(1.5, run); }
+      if (r.ending) return finish(r.ending);
+      clearLines();
+      game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(st.used);
+      await wait(1.2, run);
+    }
+  } catch (e) { if (e !== CANCEL) throw e; }
+}
+
+// 区間に入るたびに控えておき、続きから・途中からやり直せるようにする
+const CP_NAME = { 1: '小道', 2: '商店街', fork: '分かれ道' };
+function checkpoint() {
+  const st = game.st, node = currentNode(st), key = atFork(st) ? 'fork' : node && node.zone < 3 ? node.zone : 0;
+  if (!key || game.walk.cps.some((c) => c.key === key)) return;
+  game.walk.cps.push({ key, s: game.s, st: JSON.parse(JSON.stringify(st)) });
+  store.set(WALK_KEY, game.walk);
+}
+function restart(i) {
+  const cps = game.walk.cps.slice(0, i + 1), c = cps[i];
+  audio.start(); startGame({ s: c.s, st: JSON.parse(JSON.stringify(c.st)), cps });
+}
+
+// 自宅の角の手前。右は暗い家路、まっすぐは明るいコンビニ。立ち止まって、1回だけ選ぶ
+async function fork(run) {
+  const st = game.st;
+  await until(() => game.s >= FORK.stopAt - 0.7, run);
+  hint(FORK.hint, 60);
+  game.lookTarget = 0; game.gaze = 1;
+  await wait(0.5, run); game.glance = -0.85;     // 曲がる先へ目をやる
+  await wait(2, run); game.glance = 0;           // まっすぐ先の明かりへ戻す
+  await wait(0.8, run);
+  const r = applyFork(st, await choose({ choices: FORK.choices, fixed: true, nudge: FORK.nudge }, FORK.timeLimit, run));
+  setRoute(r.route); hintTimer = 0; $('hint').classList.remove('on'); $('hint').textContent = '';
+  clearLines(); $('reply').textContent = r.playerText;
+  snapshot();
+  if (r.ending) { finish(r.ending); return true; }
+  await wait(1.6, run);
+  $('reply').textContent = '';
+  if (r.line) { await wait(1, run); game.lookTarget = 1; await say(r.line.text, run); await wait(1.4, run); }
+  clearLines(); game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(st.used);
+  return false;
+}
+
+// 助けを求めた相手には、仲のいい2人に見えている
+async function passBy(run) {
+  game.lookTarget = 0; game.pair = 0; game.gaze = 0.45;
+  await wait(1.5, run);
+  await say(PASSERBY.text, run, '通りすがりの2人');
+  await wait(0.5, run);
+  await say(PASSERBY.stranger, run);
+  await wait(2.6, run);
+  game.pair = null;
+}
+
+// 店の人に助けを求めても、相手が先に取り繕う
+async function cover(c, run) {
+  game.lookTarget = 0.35;
+  await say(c.text, run, '店の人');
+  await wait(0.4, run);
+  game.lookTarget = 1;
+  await say(c.stranger, run);
+  await wait(1.8, run);
+}
+
+// 走っても逃げきれない。すぐ後ろを、同じ速さの足音がついてくる
+async function chase() {
+  const st = game.st, run = ++game.run;
+  pumpWaits(); closeChoices(); clearLines(); audio.hush(6);
+  if (game.inNode && !currentNode(st).final) st.nodeIdx++;
+  game.inNode = false; game.glance = 0; hintTimer = 0; $('hint').classList.remove('on'); $('hint').textContent = ''; // 走って遮った会話は戻らない
+  Object.assign(game, { chase: true, talking: false, lookTarget: 0, faceDrop: 0, pair: null });
+  $('run').disabled = true;
+  try {
+    await wait(5.2, run);
+    game.chase = false;                    // 立ち止まる。足音は一歩遅れて止まる
+    await wait(1.5, run);
+    game.lookTarget = 1; game.gaze = 1;
+    await wait(1.1, run);
+    await say(chaseLine(st), run);
+    await wait(1.6, run);
+    clearLines(); game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(st.used);
+    snapshot();
+    $('run').disabled = false;
+    conversation(run);
+  } catch (e) { if (e !== CANCEL) throw e; } finally { if (run === game.run) game.chase = false; $('run').disabled = false; }
+}
+
+async function finish(id, fled = false) {
+  if (game.phase !== 'play') return;
+  game.phase = 'ending'; game.flee = fled; game.chase = false; game.pair = null; game.talking = false;
+  const run = ++game.run;
+  pumpWaits(); closeChoices();
+  $('hud').classList.add('off');
+  let quote = null;
+  try {
+    if (id === 'farewell') {
+      clearLines(); $('hud').classList.add('speak');
+      game.mode = 'face'; game.lookTarget = 1; game.gaze = 1;
+      await wait(1.8, run);
+      const f = pickFarewell(game.st);
+      game.st.coldRead = !!f.coldRead; quote = f.text;
+      if (f.coldRead) audio.hush(12);
+      await say(f.text, run);
+      await wait(2.8, run);
+      clearLines(); game.mode = 'leave';
+      await wait(5, run);
+    } else if (id === 'turn') {
+      clearLines();
+      game.mode = 'face'; game.lookTarget = 1; game.gaze = 1; game.turnPhase = 'smile'; audio.hush(10);
+      await wait(1.9, run);               // まだ笑っている。顔がはっきり見える
+      game.turnPhase = 'blank';
+      await wait(1.7, run);               // 笑顔だけが消える
+      game.turnPhase = 'dark'; game.lampDim = 0.35;
+      await wait(1.8, run);
+    } else {
+      await wait(fled ? 2.6 : 0.6, run);
+    }
+    $('fade').classList.add('on');
+    await wait(1.6, run);
+  } catch (e) { if (e !== CANCEL) throw e; return; }
+  clearLines(); game.flee = false;
+  game.quote = quote; game.ending = id;
+  showResult(id, quote);
+}
+
+function showResult(id, quote) {
+  game.phase = 'result';
+  window.claude?.hot?.snapshot?.(() => ({}));
+  const e = ENDINGS[id], st = game.st;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); } catch (err) { /* 保存なしで続ける */ }
+  if (!seen.includes(id)) seen.push(id);
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(seen)); } catch (err) { /* 同上 */ }
+  $('end-title').textContent = e.title;
+  const body = $('end-lines'); body.innerHTML = '';
+  const after = pickAftermath(st, id);
+  const lines = [...(quote ? [`「${quote}」`] : []), ...e.lines, ...(after ? [after] : [])];
+  lines.forEach((t, i) => { const p = document.createElement('p'); p.textContent = t; p.style.animationDelay = `${0.6 + i * 1.5}s`; if (quote && i === 0) p.className = 'quote'; if (after && i === lines.length - 1) p.className = 'after'; body.appendChild(p); });
+  const list = $('leaks'); list.innerHTML = '';
+  for (const [fid, f] of Object.entries(FACTS)) {
+    const li = document.createElement('li');
+    const told = st.leaked.includes(fid);
+    li.className = told ? 'told' : 'kept';
+    li.innerHTML = `<span></span><b>${fid === 'homeDirection' && st.showedHome ? '見せた' : st.exploited.includes(fid) ? '話した。使われた' : told ? '話した' : '話していない'}</b>`;
+    li.firstChild.textContent = f.label;
+    if (fid === 'mother' && st.coldRead) li.classList.add('cold');
+    list.appendChild(li);
+  }
+  $('cold-note').hidden = !st.coldRead;
+  $('route-note').hidden = !st.route;
+  if (st.route) $('route-note').textContent = st.route === 'home' ? FORK.note.home : id === 'escort' ? FORK.note.escorted : st.leaked.includes('homeDirection') ? FORK.note.told : FORK.note.kept;
+  game.walk.done = true; store.set(WALK_KEY, game.walk);
+  $('retry').hidden = !game.walk.cps.length;
+  $('retry-at').replaceChildren(...game.walk.cps.map((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.textContent = CP_NAME[c.key]; b.addEventListener('click', () => restart(i)); return b; }));
+  $('seen').textContent = `見た結末 ${seen.length} / ${Object.keys(ENDINGS).length}`;
+  const delay = 0.6 + lines.length * 1.5;
+  $('end-detail').style.animationDelay = `${delay + 0.4}s`;
+  $('result').classList.add('on');
+}
+
+let hintTimer = 0;
+function hint(text, sec) { const el = $('hint'); el.textContent = text; el.classList.add('on'); hintTimer = game.clock + sec; }
+
+function shareText() {
+  const e = ENDINGS[game.ending], st = game.st;
+  let seen = 1;
+  try { seen = JSON.parse(localStorage.getItem(STORE_KEY) || '[]').length || 1; } catch (err) { /* 数えずに続ける */ }
+  const told = st.leaked.map((f) => FACTS[f].label.replace(/（.*/, ''));
+  const lines = [`知り合いのふり ― 結末「${e.title}」（${seen}/${Object.keys(ENDINGS).length}）`];
+  lines.push(game.quote ? `「${game.quote}」` : e.lines[e.lines.length - 1]);
+  lines.push(st.coldRead ? '母親のことは、一度も話していない。' : told.length ? `相手に話してしまったこと: ${told.join('・')}` : '相手には、何も話さなかった。');
+  lines.push('#知り合いのふり');
+  return lines.join('\n');
+}
+$('share').addEventListener('click', async () => {
+  const text = shareText(), box = $('share-text');
+  box.value = text; box.hidden = false;
+  try { await navigator.clipboard.writeText(text); $('share').textContent = 'コピーしました'; }
+  catch (err) { box.focus(); box.select(); $('share').textContent = '下の文を選んでコピー'; }
+});
+
+function startGame(saved) {
+  game.run++; pumpWaits();
+  game.st = saved?.st ? Object.assign(createState(), saved.st) : createState(store.get(STORE_KEY, []).length > 0);
+  game.walk = { cps: saved?.cps || [], done: false }; store.set(WALK_KEY, game.walk); openSettings(false);
+  game.s = saved?.s ?? START_S;
+  Object.assign(game, { phase: 'play', mode: 'walk', lookTarget: 0, gaze: 0.35, lampDim: 1, shownDist: game.st.distance, runHold: 0, zone: -1, userYaw: 0, userPitch: 0 });
+  clearLines(); closeChoices();
+  $('share-text').hidden = true; $('share').textContent = '結果の文をコピー'; $('hint').classList.remove('on'); $('hint').textContent = ''; hintTimer = 0;
+  setRoute(game.st.route || 'home');
+  Object.assign(game, { glance: 0, chase: false, flee: false, step: 0, pair: null, pairK: 0, inNode: false, shownIn: -1, talking: false, faceDrop: 0, reveal: 0, revealHold: 0, unease: unease(game.st.used), turnPhase: '', surge: 0, quote: null, ending: null });
+  for (const id of ['title', 'result', 'fade']) $(id).classList.remove('on');
+  $('hud').classList.remove('off', 'speak'); $('hud').classList.add('on');
+  conversation(game.run);
+}
+function snapshot() {
+  window.claude?.hot?.snapshot?.(() => (game.phase === 'play' ? { st: game.st, s: game.s } : {}));
+}
+
+// ───────── HUD ─────────
+function dots(v) { const n = Math.round(v * 4); return '●'.repeat(n) + '○'.repeat(4 - n); }
+function updateHud() {
+  const z = zoneIdx();
+  if (z !== game.zone) {
+    game.zone = z;
+    $('zone-name').textContent = ZONES[z].name;
+    $('zone-crowd').textContent = dots(ZONES[z].crowd);
+    $('zone-light').textContent = dots(ZONES[z].light);
+    game.zoneUntil = game.clock + 4;
+  }
+  $('zone').classList.toggle('on', game.clock < game.zoneUntil);
+  $('run').hidden = !canRun(game.st);
+  if (showCue) { const near = tooClose(game.st, z); $('run').classList.toggle('near', near); $('run-label').textContent = near ? '走っても、追いつかれる' : RUN_LABEL; }
+  if (showDist) { const d = Math.round(game.shownDist); $('dist-num').textContent = d; $('dist-fill').style.transform = `scaleX(${d / 100})`; }
+  if (game.choice) $('timer-fill').style.transform = `scaleX(${clamp((game.choice.deadline - game.clock) / game.choice.limit, 0, 1)})`;
+  $('run-fill').style.transform = `scaleX(${clamp(game.runHold / 1.1, 0, 1)})`;
+}
+
+// ───────── 入力 ─────────
+let runKey = false;
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (game.phase === 'play' && e.key >= '1' && e.key <= '4') pickChoice(+e.key - 1);
+  if (e.code === 'Space') { runKey = true; e.preventDefault(); }
+});
+addEventListener('keyup', (e) => { if (e.code === 'Space') runKey = false; });
+$('choices').addEventListener('click', (e) => { const b = e.target.closest('.choice'); if (b) pickChoice(+b.dataset.i); });
+const runBtn = $('run');
+for (const ev of ['pointerdown']) runBtn.addEventListener(ev, (e) => { runKey = true; e.preventDefault(); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) runBtn.addEventListener(ev, () => { runKey = false; });
+$('start').addEventListener('click', () => { audio.start(); startGame(); });
+$('again').addEventListener('click', () => { audio.start(); startGame(); });
+// 設定。距離の表示は動画撮影用で、初めは出さない
+const DIST_KEY = 'shiriai.showDistance';
+let showDist = false;
+try { showDist = localStorage.getItem(DIST_KEY) === '1'; } catch (err) { /* 保存なしで続ける */ }
+function applyDist() { $('dist').hidden = !showDist; $('opt-dist').checked = showDist; }
+applyDist();
+$('opt-dist').addEventListener('change', (e) => { showDist = e.target.checked; applyDist(); try { localStorage.setItem(DIST_KEY, showDist ? '1' : '0'); } catch (err) { /* 同上 */ } });
+// 音を出せない時のための合図。足音の代わりに、走るボタンの文字で示す
+const CUE_KEY = 'shiriai.showCue', RUN_LABEL = $('run-label').textContent;
+let showCue = store.get(CUE_KEY, false);
+$('opt-cue').checked = showCue;
+$('opt-cue').addEventListener('change', (e) => { showCue = e.target.checked; store.set(CUE_KEY, showCue); if (!showCue) { $('run').classList.remove('near'); $('run-label').textContent = RUN_LABEL; } });
+$('opt-sound').addEventListener('change', () => { audio.start(); audio.toggle(); if (game.paused) audio.pause(true); });
+function openSettings(on) { $('settings-panel').hidden = !on; $('settings-open').setAttribute('aria-expanded', on); game.paused = on && game.phase === 'play'; $('paused').hidden = !game.paused; audio.pause(game.paused); }
+document.addEventListener('visibilitychange', () => audio.pause(document.hidden || game.paused));
+$('settings-open').addEventListener('click', () => openSettings($('settings-panel').hidden));
+const cv = $('view');
+cv.addEventListener('pointerdown', (e) => { openSettings(false); game.dragging = true; cv.setPointerCapture?.(e.pointerId); audio.start(); });
+cv.addEventListener('pointermove', (e) => { if (!game.dragging) return; game.userYaw = clamp(game.userYaw - e.movementX * 0.004, -1.3, 1.3); game.userPitch = clamp(game.userPitch - e.movementY * 0.003, -0.4, 0.4); });
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { game.dragging = false; });
+
+// 字幕ブロックの上端(px)。顔はこれより上に収める。
+const portrait = () => innerWidth < innerHeight;
+let topPx = 0, topAt = -1;
+function textTop() {
+  if (game.clock - topAt > 0.15) { topAt = game.clock; topPx = (($('hint').textContent ? $('hint') : $('lines')).getBoundingClientRect().top) || innerHeight * 0.55; }
+  return topPx;
+}
+
+// ───────── メインループ ─────────
+const world = await createWorld(cv, (k) => { $('loading-n').textContent = `${Math.round(k * 100)}%`; }).catch((e) => { $('loading').textContent = '読み込みに失敗しました。ページを開き直してください'; throw e; });
+addEventListener('resize', world.resize);
+new ResizeObserver(world.resize).observe(cv);
+// まだ選んでいない間は、角の手前で立ち止まる
+const atCorner = () => !game.st.route && !game.flee && Math.abs(game.s - FORK.stopAt) < 0.6;
+let last = performance.now();
+function frame(now) {
+  if (game.paused) { last = now; requestAnimationFrame(frame); return; }
+  const dt = Math.min(0.05, (now - last) / 1000) * (game.timeScale || 1); last = now;
+  const st = game.st;
+  game.clock += dt;
+
+  let target = 0;
+  if (game.phase === 'play') {
+    const node = currentNode(st);
+    const nextAt = node ? ZONE_START[node.zone] + node.at * ZONES[node.zone].length : PATH_LENGTH;
+    const busy = game.talking || game.choice || $('reply').textContent;
+    target = game.chase ? 3.4 : game.pair != null ? 0.5 : busy ? (game.s > nextAt + 5 ? 0.55 : 0.95) : 1.3;
+    if (game.s >= PATH_LENGTH - 3 || atCorner()) target = 0;
+    const end = tick(st, dt);
+    if (end) finish(end);
+    if (runKey && canRun(st) && !game.chase && game.phase === 'play') {
+      game.runHold += dt;
+      if (game.runHold >= 1.1) { runKey = false; game.runHold = 0; const res = tryRun(st, zoneIdx()); if (res === 'chase') chase(); else finish(res, res !== 'turn'); }
+    } else game.runHold = Math.max(0, game.runHold - dt * 2);
+  } else if (game.phase === 'title') {
+    game.s = START_S;
+  }
+  if (game.flee) target = 3.4;
+  game.speed += (target - game.speed) * Math.min(1, dt * 3);
+  if (game.phase === 'play' || game.flee) game.s = Math.min(atCorner() || (!st.route && !game.flee && game.s < FORK.stopAt) ? FORK.stopAt : PATH_LENGTH - 3, game.s + game.speed * dt);
+  pumpWaits();
+
+  // 返事を迷う。数秒で半歩寄り、さらに黙ると間を突いてくる
+  const ch = game.choice, H = TUNING.hesitate;
+  if (ch && ch.stage === 0 && game.clock - ch.at >= H.step.at) { ch.stage = 1; hesitate(st, 'step'); game.step = 1; game.extraStep = 0.12; }
+  if (ch && ch.stage === 1 && game.clock - ch.at >= H.nudge.at) { ch.stage = 2; const t = hesitate(st, 'nudge'); nudge(ch.nudge || t, ch, ch.run); }
+  if (!ch) game.step = 0;
+  if (game.pair != null) game.pair += dt;
+  game.pairK += ((game.pair != null ? 1 : 0) - game.pairK) * Math.min(1, dt * 1.6);
+
+  // 返事の直後は、相手が一歩ぶん素早く間合いを詰める
+  game.surge = Math.max(0, game.surge - dt);
+  game.shownDist += (st.distance - game.shownDist) * Math.min(1, dt * (game.surge > 0 ? 1.4 + 2.2 * game.unease : 1.4));
+  game.unease += (unease(st.used) - game.unease) * Math.min(1, dt * 0.35);
+  game.faceDrop = Math.max(0, game.faceDrop - dt);
+  if (hintTimer && game.clock >= hintTimer) { hintTimer = 0; $('hint').classList.remove('on'); setTimeout(() => { if (!hintTimer) $('hint').textContent = ''; }, 900); }
+  game.look += (game.lookTarget - game.look) * Math.min(1, dt * 3);
+  if (!game.dragging) { game.userYaw *= 1 - Math.min(1, dt * 1.5); game.userPitch *= 1 - Math.min(1, dt * 1.5); }
+  if (game.flee) game.shownDist += (100 - game.shownDist) * Math.min(1, dt * 1.2);
+  const sync = tooClose(st, zoneIdx()) || game.chase; // 足音が重なる = 走っても逃げきれない
+
+  // 足音。遠いうちは半拍ずれて背後から聞こえ、近づくと自分の歩調に重なる。
+  const closeness = game.chase ? 0.93 : 1 - game.shownDist / 100, playing = game.phase === 'play' || game.phase === 'ending';
+  const pb = game.bob; game.bob += dt * cadence(game.speed);
+  const moving = game.speed > 0.3;
+  if (Math.floor(pb / Math.PI) !== Math.floor(game.bob / Math.PI) && moving) audio.step(game.speed > 2 ? 0.16 : 0.1, -0.1, false);
+  const ps = game.strPhase; game.strPhase = sync ? game.bob - 0.35 : game.strPhase + dt * cadence(game.speed) * 0.94;
+  // 距離の表示はないので、大きさ・こもり具合・左右の位置だけで近さが分かるようにする
+  const hisStep = () => audio.step(0.025 + closeness * closeness * 0.4, game.pan, true, 1 - closeness);
+  if (Math.floor(ps / Math.PI) !== Math.floor(game.strPhase / Math.PI) && moving && game.mode === 'walk' && playing) hisStep();
+  // こちらが止まっても、相手の足音は一歩多い
+  if (game.wasMoving && !moving && playing && (game.unease > 0.15 || st.chases)) game.extraStep = 0.42;
+  game.wasMoving = moving;
+  if (game.extraStep > 0 && (game.extraStep -= dt) <= 0) hisStep();
+  // 機嫌が悪くなると、ときどき歩調が乱れる
+  if (playing && moving && game.unease > 0.4 && (game.stutter -= dt) <= 0) { game.stutter = 5 + Math.random() * 6; game.extraStep = 0.16; }
+  const zoneNow = zoneIdx();
+  audio.frame(dt, { crowd: ZONES[zoneNow].crowd, attitude: st.attitude, zone: game.phase === 'play' ? zoneNow : -1,
+    near: game.phase === 'play' ? (game.chase ? 0.8 : Math.max(0, (38 - game.shownDist) / 38)) : 0 });
+
+  // 表情。はじめは普通に感じのいい人。漏らした情報を使い始めてから、口は笑ったまま目だけが開いていく。
+  const u = game.unease, mix = (p, q) => { const o = {}; for (const k of new Set([...Object.keys(p), ...Object.keys(q)])) o[k] = (p[k] || 0) * (1 - u) + (q[k] || 0) * u; return o; };
+  const talk = game.talking || game.choice || game.mode === 'face';
+  let face = mix({ smile: talk ? 0.55 : 0.2, squint: talk ? 0.35 : 0.1, brow: talk ? 0.12 : 0 }, { smile: 0.85, wide: 0.75, brow: 0.2, grin: 0.3 });
+  face.noBlink = u > 0.55;
+  const brink = game.phase === 'play' && st.attitude >= 78; // 豹変の直前。怒りではなく、笑みが抜ける
+  if (brink) face = { smile: 0.08, wide: 0.25, press: 0.3, noBlink: true };
+  if (game.faceDrop > 0) face = u > 0.3 ? { smile: 0, wide: 0.3, press: 0.25, noBlink: true, snap: true } : { smile: 0.08, brow: 0.5, noBlink: false };
+  if (game.turnPhase === 'smile') face = { smile: 0.7, squint: 0.1, brow: 0.1, noBlink: true };
+  else if (game.turnPhase) face = { smile: 0, wide: 0.15, noBlink: true, snap: true };
+
+  // 顔は普段、影か逆光の中。拒んだ瞬間・豹変の直前・別れ際だけ見せる。
+  game.revealHold = Math.max(0, game.revealHold - dt);
+  const show = game.turnPhase ? (game.turnPhase === 'dark' ? 0 : 1) : game.mode === 'face' || game.revealHold > 0 ? 1 : brink && talk ? 0.85 : 0;
+  game.reveal += (show - game.reveal) * Math.min(1, dt * (show > game.reveal ? 5 : 1.6));
+
+  // 普通の人は、歩きながら前と相手を交互に見る。違和感が育つほど、こちらから目を離さなくなる。
+  const glance = game.mode === 'walk' && !game.talking && Math.sin(game.clock * 0.9) < -0.1 ? 0.45 : 1;
+  const gaze = game.gaze * (glance + (1 - glance) * u);
+
+  // のぞき込み。近いほど、そして返事を迷うほど、顔が横から入ってくる。
+  let peer = 0;
+  if (game.mode === 'walk' && game.phase === 'play') {
+    const close = clamp((62 - game.shownDist) / 45, 0, 1);
+    const hes = game.choice ? clamp(1 - (game.choice.deadline - game.clock) / game.choice.limit, 0, 1) : 0;
+    // はじめは返事を待って軽く振り向くだけ。のぞき込むのは、違和感が育ってから
+    peer = game.choice ? hes * 0.12 + u * (close * (0.3 + 0.7 * hes) + hes * 0.25) : game.shownDist < 22 ? 0.45 * u : 0;
+  }
+
+  game.view = world.update(dt, {
+    s: game.s, speed: game.speed, distance: game.shownDist, pairK: game.pairK, look: game.look, gaze,
+    chase: game.chase, step: game.step, pair: game.pair, glance: game.glance,
+    mode: game.mode, talking: game.talking, userYaw: game.userYaw, userPitch: game.userPitch,
+    frameTop: portrait() ? 52 : 24, frameBottom: textTop(),
+    face, peer: clamp(peer, 0, 1), snapHead: game.faceDrop > 0 && u > 0.3, unease: u, reveal: game.reveal,
+    approach: game.phase === 'ending' && game.ending !== 'turn' && !game.turnPhase,
+    syncSteps: sync, lampDim: game.lampDim,
+  });
+  game.pan = game.view.pan;
+  if (game.phase === 'play') updateHud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+$('loading').remove();
+{ // 前回、途中で閉じていたら続きから歩ける
+  const w = store.get(WALK_KEY, null);
+  if (w && !w.done && w.cps?.length) {
+    const i = w.cps.length - 1; $('resume').hidden = false; $('resume').textContent = `続きから（${CP_NAME[w.cps[i].key]}）`;
+    $('resume').addEventListener('click', () => { game.walk = w; restart(i); });
+  }
+}
+
+// 新しい版が配信されても、歩いている途中から再開する
+const boot = (data) => { if (data && data.st) startGame(data); };
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+
+// 検証用（test/ のブラウザテストから使う）
+window.__game = game;
+window.__pick = (i) => pickChoice(i < 0 || !game.choice ? i : game.choice.order.indexOf(i)); // 元の並びの番号で選ぶ

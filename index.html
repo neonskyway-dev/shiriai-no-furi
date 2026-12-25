@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>知り合いのふり</title>
+<meta name="description" content="仕事帰りの夜道。見覚えのない人が、親しげな顔で隣を歩きはじめる。約5分の会話型ホラー。">
+<meta property="og:title" content="知り合いのふり">
+<meta property="og:description" content="仕事帰りの夜道。見覚えのない人が、親しげな顔で隣を歩きはじめる。約5分、音ありを推奨。">
+<meta name="theme-color" content="#090a10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23090a10'/%3E%3Ccircle cx='16' cy='11' r='5' fill='%23f0c27a'/%3E%3Cpath d='M6 30c1-9 5-12 10-12s9 3 10 12z' fill='%23f0c27a'/%3E%3C/svg%3E">
+<meta name="claude:search" content="一人称の会話型3Dホラーゲーム。夜の住宅街の帰り道で、知り合いのふりをして話しかけてくる相手に4種類の返事を選び、怖がっていることを悟られないよう距離を保って歩く。相手との近さは画面に数字で出ず、足音と声、視界の端の横顔だけで伝わる。心理ホラー、ウォーキングシム、ノベルゲーム風。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* 夜道の上に紙色の文字を置く。画面下に字幕・距離・4択を縦に積む。 */
+  --ink: #090a10;
+  --paper: #ece6da;
+  --dim: #9a96a3;
+  --lamp: #f0c27a;
+  --alarm: #d0584a;
+  --panel: rgba(12, 13, 20, .72);
+  --display: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--ink); color: var(--paper); font-family: var(--body); overflow: hidden; -webkit-user-select: none; user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, .55) 100%); }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--ink); color: var(--dim); font-family: var(--display); letter-spacing: .3em; z-index: 9; }
+
+/* HUD */
+#hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s; display: flex; flex-direction: column; justify-content: space-between; padding: 16px; }
+#hud.on { opacity: 1; }
+#hud.off { opacity: 0; }
+#hud.off.speak { opacity: 1; } /* 別れ際の台詞だけは残す */
+#hud.speak .top, #hud.speak #hint, #hud.speak #hud-choices, #hud.speak #run, #hud.speak #dist { visibility: hidden; }
+#hud.off * { pointer-events: none !important; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+#zone { background: var(--panel); border-left: 2px solid var(--lamp); padding: 8px 14px 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; font-size: 12px; color: var(--dim); }
+#zone { opacity: 0; transition: opacity 1.2s; }
+#zone.on { opacity: 1; transition-duration: .5s; }
+#zone-name { font-family: var(--display); font-size: 17px; color: var(--paper); letter-spacing: .12em; }
+#zone span span { color: var(--lamp); letter-spacing: .1em; margin-left: 4px; }
+#hint { font-family: var(--display); font-size: clamp(14px, 2vw, 16px); line-height: 1.7; letter-spacing: .06em; color: #d9d2c4; text-align: center; text-shadow: 0 0 10px #000, 0 1px 3px #000; opacity: 0; transition: opacity .8s; text-wrap: balance; }
+#hint:empty { display: none; }
+#hint.on { opacity: 1; }
+.bottom { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 760px; margin: 0 auto; }
+#lines { min-height: 4.2em; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; text-align: center; width: 100%; }
+#line { font-family: var(--display); font-size: clamp(19px, 3.2vw, 27px); line-height: 1.5; letter-spacing: .04em; line-break: strict; word-break: auto-phrase; text-shadow: 0 0 12px #000, 0 2px 4px #000; opacity: 0; transition: opacity .3s; text-wrap: balance; }
+#line.on { opacity: 1; }
+#line.on:not(:empty)::before { content: "「"; } #line.on:not(:empty)::after { content: "」"; }
+#reply { font-size: 14px; color: #d6d0dc; text-shadow: 0 0 6px #000, 0 0 10px #000, 0 1px 3px #000; min-height: 1.5em; }
+#reply:not(:empty)::before { content: "あなた ― "; color: #aaa5b3; }
+
+
+#hud-choices { width: 100%; opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s; pointer-events: none; }
+#hud-choices.on { opacity: 1; transform: none; pointer-events: auto; }
+#timer { height: 1px; margin-bottom: 8px; }
+#timer-fill { height: 100%; background: rgba(236, 230, 218, .2); transform-origin: center; }
+#who { font-size: 11.5px; letter-spacing: .12em; color: #c9c4cf; text-shadow: 0 0 6px #000, 0 1px 2px #000; }
+#who:empty { display: none; }
+#settings { pointer-events: auto; position: relative; }
+#settings > button { background: var(--panel); border: 1px solid rgba(236, 230, 218, .2); padding: 6px 12px; font-size: 12px; color: var(--dim); border-radius: 2px; white-space: nowrap; }
+#settings-panel { position: absolute; right: 0; top: calc(100% + 6px); background: #14151d; border: 1px solid rgba(236, 230, 218, .2); border-radius: 3px; padding: 6px 14px; width: max-content; z-index: 3; }
+.opt { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; color: var(--paper); cursor: pointer; }
+.opt input { width: 18px; height: 18px; accent-color: var(--lamp); margin: 0; }
+#dist { width: min(100%, 420px); display: flex; align-items: center; gap: 10px; font-size: 11px; letter-spacing: .1em; color: #c9c4cf; text-shadow: 0 1px 2px #000; }
+#dist[hidden] { display: none; }
+#dist-bar { flex: 1; height: 2px; background: rgba(236, 230, 218, .18); }
+#dist-fill { height: 100%; background: var(--lamp); transform-origin: left; }
+#dist-num { font-variant-numeric: tabular-nums; min-width: 2em; text-align: right; }
+#choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; text-align: left; background: var(--panel); border: 1px solid rgba(236, 230, 218, .18); border-radius: 3px; padding: 9px 12px 10px; min-height: 54px; transition: background .15s, border-color .15s; }
+.choice:hover { background: rgba(40, 40, 54, .85); border-color: var(--lamp); }
+.choice .key { width: 22px; height: 22px; border: 1px solid rgba(236, 230, 218, .35); border-radius: 2px; display: grid; place-items: center; font-size: 12px; color: var(--dim); }
+.choice .say { font-size: 14.5px; line-height: 1.45; }
+#run { pointer-events: auto; align-self: flex-end; position: relative; overflow: hidden; background: var(--panel); border: 1px solid rgba(208, 88, 74, .5); color: #e3b0a8; border-radius: 3px; padding: 7px 14px; font-size: 12px; letter-spacing: .1em; touch-action: none; }
+#run-fill { position: absolute; inset: 0; background: rgba(208, 88, 74, .45); transform-origin: left; transform: scaleX(0); }
+#run span { position: relative; }
+#run.near { border-color: rgba(236, 230, 218, .18); color: var(--dim); }
+#paused { margin: 6px 0 2px; font-size: 12px; letter-spacing: .12em; color: var(--lamp); }
+#resume { align-self: flex-start; }
+#loading b { font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: .05em; }
+#retry { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); }
+#retry[hidden] { display: none; }
+#retry .ghost { padding: 10px 14px; }
+
+/* タイトルと結末 */
+.screen { position: absolute; inset: 0; display: none; overflow-y: auto; padding: 24px 20px; }
+.screen.on { display: grid; }
+#title { place-items: center start; background: linear-gradient(90deg, rgba(9, 10, 16, .92) 0%, rgba(9, 10, 16, .7) 45%, rgba(9, 10, 16, .1) 100%); }
+#title .inner { max-width: 440px; margin-left: clamp(0px, 6vw, 80px); display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(38px, 7vw, 62px); letter-spacing: .14em; margin: 0; line-height: 1.2; }
+.lead { font-family: var(--display); font-size: 16px; line-height: 2; color: #cfc8bb; margin: 0; }
+.how { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 13px; color: var(--dim); line-height: 1.6; }
+.how b { color: var(--paper); font-weight: 700; margin-right: 8px; }
+.primary { align-self: flex-start; background: var(--paper); color: var(--ink); border: 0; border-radius: 2px; padding: 13px 34px; font-family: var(--display); font-weight: 700; font-size: 17px; letter-spacing: .2em; }
+.primary:hover { background: var(--lamp); }
+.acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.ghost { background: none; border: 1px solid rgba(236, 230, 218, .35); border-radius: 2px; padding: 12px 16px; font-size: 13px; color: var(--paper); }
+.ghost:hover { border-color: var(--lamp); color: var(--lamp); }
+#share-text { width: 100%; background: #0d0e14; color: var(--paper); border: 1px solid rgba(236, 230, 218, .2); border-radius: 2px; padding: 10px 12px; font: 13px/1.7 var(--body); resize: none; -webkit-user-select: text; user-select: text; }
+#result .primary { padding: 12px 24px; font-size: 15px; }
+#fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s; }
+#fade.on { opacity: 1; }
+#result { place-items: center; background: #000; }
+#result .inner { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 22px; }
+#end-title { font-family: var(--display); font-size: 13px; letter-spacing: .4em; color: var(--lamp); margin: 0; font-weight: 500; }
+#end-lines { display: flex; flex-direction: column; gap: 12px; }
+#end-lines p { margin: 0; line-break: strict; word-break: auto-phrase; font-family: var(--display); font-size: 17px; line-height: 1.9; animation: rise 1.4s both; text-wrap: balance; }
+#end-lines p.after { margin-top: 14px; color: #cfc8bb; }
+#end-lines p.quote { font-size: clamp(22px, 4.4vw, 30px); letter-spacing: .06em; margin-bottom: 10px; }
+#end-detail { display: flex; flex-direction: column; gap: 16px; animation: rise 1.4s both; }
+#end-detail h2 { font-size: 11px; letter-spacing: .25em; color: var(--dim); font-weight: 400; margin: 0; border-top: 1px solid rgba(236, 230, 218, .15); padding-top: 18px; }
+#leaks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+#leaks li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--dim); }
+#leaks li.told { color: var(--paper); }
+#leaks li.told b { color: var(--alarm); }
+#leaks b { font-weight: 400; white-space: nowrap; }
+#leaks li.cold { color: var(--lamp); border-bottom: 1px solid var(--lamp); }
+#leaks li.cold b { color: var(--lamp); font-weight: 700; }
+#route-note { font-family: var(--display); font-size: 14px; color: #cfc8bb; margin: 0; line-height: 1.8; }
+#route-note[hidden] { display: none; }
+#cold-note { font-family: var(--display); font-size: 14px; color: var(--lamp); margin: 0; line-height: 1.8; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 560px) {
+  #hud { padding: 10px; }
+  #choices { grid-template-columns: 1fr; gap: 6px; }
+  .choice { min-height: 46px; padding: 7px 10px; }
+  .choice .say { font-size: 13.5px; }
+  #lines { min-height: 4em; }
+  #title { background: rgba(9, 10, 16, .78); }
+}
+@media (prefers-reduced-motion: reduce) { #end-lines p, #end-detail { animation: none; } }
+/* スマホ横向きなど低い画面: 下段を詰めて、顔のための高さを空ける */
+@media (max-height: 480px) and (orientation: landscape) {
+  .bottom { gap: 5px; max-width: 860px; position: relative; }
+  #lines { min-height: 0; gap: 2px; }
+  #line { font-size: 17px; line-height: 1.35; }
+  #reply { font-size: 12.5px; line-height: 1.3; min-height: 0; }
+  #hint { font-size: 13px; line-height: 1.4; }
+  #timer { margin-bottom: 5px; }
+  .choice { min-height: 36px; padding: 4px 10px; }
+  .choice .key { width: 19px; height: 19px; }
+  .choice .say { font-size: 12.5px; line-height: 1.3; }
+  #run { padding: 5px 12px; font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="vignette"></div>
+
+<div id="hud">
+  <div class="top">
+    <div id="zone">
+      <span id="zone-name">大通り</span>
+      <span>人通り<span id="zone-crowd">●●●○</span></span>
+      <span>明かり<span id="zone-light">●●●○</span></span>
+    </div>
+    <div id="settings">
+      <button id="settings-open" type="button" aria-expanded="false" aria-controls="settings-panel">設定</button>
+      <div id="settings-panel" hidden>
+        <p id="paused" hidden>一時停止中</p>
+        <label class="opt"><input id="opt-sound" type="checkbox" checked>音を出す</label>
+        <label class="opt"><input id="opt-cue" type="checkbox">走れるかを文字で示す（音なし用）</label>
+        <label class="opt"><input id="opt-dist" type="checkbox">距離を表示（動画撮影用）</label>
+      </div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div id="hint"></div>
+    <div id="lines"><div id="who"></div><div id="line"></div><div id="reply"></div></div>
+    <div id="dist" hidden><span>距離</span><div id="dist-bar"><div id="dist-fill"></div></div><span id="dist-num"></span></div>
+    <div id="hud-choices">
+      <div id="timer"><div id="timer-fill"></div></div>
+      <div id="choices"></div>
+    </div>
+    <button id="run" type="button"><div id="run-fill"></div><span id="run-label">走る（長押し / Space）</span></button>
+  </div>
+</div>
+
+<div id="title" class="screen on">
+  <div class="inner">
+    <h1>知り合いの<br>ふり</h1>
+    <p class="lead">仕事帰り、十九時すぎ。<br>見覚えのない人が、親しげな顔で<br>隣を歩きはじめる。</p>
+    <ul class="how">
+      <li><b>返事を選ぶ</b>1〜4キーかタップ。黙っていると、寄ってくる</li>
+      <li><b>笑顔で合わせる</b>相手は落ち着くが、距離が詰まる。話したことは、後で使われる</li>
+      <li><b>はっきり断る</b>人通りと明かりのある場所でだけ通る</li>
+      <li><b>走る</b>彼の足音が自分の歩調に重なっている間は、逃げきれない</li>
+      <li><b>相手との近さ</b>表示されない。足音と声、視界の端で分かる</li>
+      <li><b>約5分</b>音ありを推奨。結末は6つ</li>
+    </ul>
+    <button id="start" class="primary" type="button">歩きだす</button>
+    <button id="resume" class="ghost" type="button" hidden></button>
+  </div>
+</div>
+
+<div id="fade"></div>
+
+<div id="result" class="screen">
+  <div class="inner">
+    <p id="end-title"></p>
+    <div id="end-lines"></div>
+    <div id="end-detail">
+      <h2>あなたが相手に話したこと</h2>
+      <ul id="leaks"></ul>
+      <p id="route-note" hidden></p>
+      <p id="cold-note" hidden>母親のことは、一度も話していない。</p>
+      <div class="foot">
+        <span id="seen"></span>
+        <span class="acts"><button id="share" class="ghost" type="button">結果の文をコピー</button>
+        <button id="again" class="primary" type="button">もう一度歩く</button></span>
+      </div>
+      <div id="retry" hidden><span>途中からやり直す</span><span id="retry-at" class="acts"></span></div>
+      <textarea id="share-text" readonly rows="4" hidden aria-label="共有用の文"></textarea>
+    </div>
+  </div>
+</div>
+
+<div id="loading"><span>夜道を用意しています <b id="loading-n">0%</b></span></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
