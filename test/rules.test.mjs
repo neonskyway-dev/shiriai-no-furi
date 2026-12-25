@@ -1,7 +1,7 @@
 // 内部フラグ規則の検証: node test/rules.test.mjs
 import assert from 'node:assert/strict';
-import { FACTS, NODES, FAREWELL, ENDINGS, ZONES, DEFLECT_WARN, NUDGES, CHASE_LINES, PASSERBY, COVER, COVER_NAMED, HOLD, AFTERMATH, FORK, RUN_RULES } from '../js/data.js';
-import { createState, pickVariant, applyChoice, pickFarewell, pickAftermath, tick, currentNode, hesitate, tryRun, tooClose, atFork, applyFork } from '../js/logic.js';
+import { FACTS, NODES, FAREWELL, ENDINGS, ZONES, DEFLECT_WARN, NUDGES, CHASE_LINES, PASSERBY, COVER, COVER_NAMED, HOLD, GREET, FORK, RUN_RULES } from '../js/data.js';
+import { createState, pickVariant, applyChoice, pickFarewell, tick, currentNode, hesitate, tryRun, tooClose, atFork, applyFork } from '../js/logic.js';
 
 // 1) 静的検査: 事実に触れる台詞には必ず uses タグが付いている
 const strangerLines = [];
@@ -150,7 +150,7 @@ for (const t of [...NUDGES.early, ...NUDGES.later, ...CHASE_LINES, PASSERBY.text
   const has = (text, uses) => { for (const [id, f] of Object.entries(FACTS)) if (f.keywords.test(text)) assert.ok(uses.includes(id), `${text}: ${id}`); };
   for (const [f, t] of Object.entries(HOLD)) has(t, [f]);
   for (const c of COVER_NAMED) { has(c.text, []); has(c.stranger, ['name']); }
-  for (const a of AFTERMATH) has(a.text, a.uses);
+  has(GREET.text, []); has(GREET.stranger, []); assert.equal(NODES[GREET.before].zone, 2);
   // 断っても引き止められて離れられない。同じ情報は1回だけ。話していなければ普通に離れる
   const w = mk(['workplace']), r = go(w, 's1', 2); assert.equal(r.held, 'workplace'); assert.ok(w.distance < 50); go(w, 's4', 2); assert.ok(w.distance > 46);
   const n = mk([]); assert.equal(go(n, 's1', 2).held, null); assert.ok(n.distance > 50);
@@ -159,8 +159,6 @@ for (const t of [...NUDGES.early, ...NUDGES.later, ...CHASE_LINES, PASSERBY.text
   const inside = mk(['name']); assert.equal(go(inside, 't3', 3).ending, 'shop');
   // 家の場所を話していると、遠回りで距離が開かない
   const h = mk(['homeDirection'], { nodeIdx: FORK.before }); applyFork(h, 1); assert.equal(h.distance, 50);
-  assert.equal(pickAftermath(mk([]), 'shop'), 'それきり、彼には会っていない。'); assert.match(pickAftermath(mk(['workplace']), 'shop'), /会社/);
-  assert.equal(pickAftermath(mk(['homeDirection'], { showedHome: true }), 'home_seen'), '次の夜、角の街灯の下に、彼が立っていた。');
   // 漏らしやすい人ほど、逃げきれない
   const rate = (leaky) => { let ok = 0; for (let i = 0; i < 20000; i++) { const { ending } = play((nd, s, v) => { const k = Math.floor(Math.random() * 4); return k === 0 && !leaky && v.choices[0].leaks ? 1 : leaky && v.choices[0].leaks ? 0 : k; }); if (['farewell', 'shop'].includes(ending)) ok++; } return ok / 20000; };
   const lo = rate(true), hi = rate(false); console.log('逃げきれる割合 全部漏らす', lo.toFixed(2), '一度も漏らさない', hi.toFixed(2)); assert.ok(hi - lo > 0.15);

@@ -56,7 +56,7 @@ export const RUN_RULES = {
 };
 
 const NOBODY = { type: 'callout', callout: 'none', text: '（あたりを見回す。誰もいない）',
-  reply: '……誰を探してるの?' };
+  reply: '……大丈夫? 誰か、探してる?' };
 
 export const NODES = [
   // ───────── 区間1 大通り ─────────
@@ -72,7 +72,7 @@ export const NODES = [
     ],
     alt: { // 2回目以降の別の会話
       variants: [
-        { uses: [], text: 'あ、やっぱりそうだ。……後ろ姿で、分かったよ' },
+        { uses: [], text: '……ああ。今日は、その顔か。……うん。久しぶり!' },
       ],
       choices: [
         { type: 'agree', text: 'あ……ああ、どうも。お久しぶりです', reply: 'うん、久しぶり。元気そうでよかった' },
@@ -169,10 +169,10 @@ export const NODES = [
   // ───────── 区間2 小道 ─────────
   {
     id: 'a1', zone: 1, at: 0.1, timeLimit: 8,
-    variants: [{ uses: [], text: '静かだね、この道。……夜のひとり歩き、怖くない?' }],
+    variants: [{ uses: [], text: '静かだね、この道。……足元、見える?' }],
     choices: [
       { type: 'agree',   text: '慣れてますから。一人暮らしも長いので', leaks: ['livesAlone'],
-        reply: { uses: ['livesAlone'], text: 'そっか。一人なんだ' } },
+        reply: { uses: ['livesAlone'], text: 'そっか。……ちゃんと食べてる?' } },
       { type: 'deflect', text: '猫がよくいるんですよ、このへん', reply: '猫かあ。今日はいないね' },
       { type: 'deny',    text: 'あの、どこまで付いてくるんですか', reply: '付いてくる、って。……言い方' },
       NOBODY,
@@ -184,7 +184,7 @@ export const NODES = [
       choices: [
         { type: 'agree', text: '近いので。帰っても一人ですし、急ぎませんけど', leaks: ['livesAlone'], reply: { uses: ['livesAlone'], text: '一人、か。……気楽でいいね' } },
         { type: 'deflect', text: '星、今日はよく見えますね', reply: 'ほんとだ。……こういう時間、いいね' },
-        { type: 'deny', text: '少し、離れて歩いてもらえますか', reply: '離れて? ……声、聞こえなくなるよ' },
+        { type: 'deny', text: '少し、離れて歩いてもらえますか', reply: '……うん。これくらい?' },
         NOBODY,
       ],
     },
@@ -246,15 +246,15 @@ export const NODES = [
   {
     id: 'a5', zone: 1, at: 0.9, timeLimit: 8,
     variants: [
-      { uses: [], when: { usedMin: 1 }, text: 'あ、明るくなってきた。……もう少し暗い道でも、よかったのにね' },
+      { uses: [], when: { usedMin: 1 }, text: 'あ、明るくなってきた。……もうすぐ、着いちゃうね' },
       { uses: [], text: 'あ、明るくなってきた。ちょっと、ほっとするね' },
     ],
     choices: [
       { type: 'agree',   text: 'ふふ、そうですね', reply: 'ね' },
       { type: 'deflect', text: 'あ、お店、まだ開いてますね', reply: 'ほんとだ。遅くまでやってるんだ' },
-      { type: 'deny',    text: '私は、明るい方が安心です', reply: '……安心、ね' },
+      { type: 'deny',    text: '私は、明るい方が安心です', reply: 'うん。……俺も、そのほうがいいと思う' },
       { type: 'callout', callout: 'none', text: '（明かりの方へ声を出そうとする。まだ遠い）',
-        reply: '急に大きい声出すと、近所迷惑だよ' },
+        reply: 'どうしたの。……大丈夫、ここにいるよ' },
     ],
   },
 
@@ -288,8 +288,8 @@ export const NODES = [
       { uses: [], text: '毎日、この時間なの? 大変だね' },
     ],
     choices: [
-      { type: 'agree',   text: 'だいたい毎日、この時間です', d: -3, reply: 'そうなんだ。毎日、この時間' },
-      { type: 'deflect', text: '今日はたまたまです', reply: 'たまたま、か。運がよかった' },
+      { type: 'agree',   text: 'だいたい毎日、この時間です', d: -3, reply: 'そっか。毎日、おつかれさま' },
+      { type: 'deflect', text: '今日はたまたまです', reply: 'たまたま、か。……会えて、よかった' },
       { type: 'deny',    text: '答える必要、ありますか', reply: 'ないよ。ないけどさ' },
       { type: 'callout', callout: 'strong', text: '「すみません!」（店先を掃く店員に）', reply: '' },
     ],
@@ -354,7 +354,7 @@ export const NODES = [
         { uses: [], text: 'この時間、誰も歩いてないね。……いつも、こう?' },
       ],
       choices: [
-        { type: 'agree', text: 'そうですね。だいたい、いつも', d: -2, reply: 'だいたい、いつも、か。……覚えとく' },
+        { type: 'agree', text: 'そうですね。だいたい、いつも', d: -2, reply: 'そっか。……静かで、いいね' },
         { type: 'deflect', text: '早寝の人が多いんです', reply: 'いい町だね' },
         { type: 'deny', text: 'どうして、そんなこと聞くんですか', reply: '……ただの世間話だよ' },
         NOBODY,
@@ -364,19 +364,19 @@ export const NODES = [
   {
     id: 'h2', zone: 3, at: 0.36, timeLimit: 8,
     variants: [
-      { uses: ['livesAlone'], text: '一人だと、帰っても部屋、暗いでしょ。……寄ってこうか?',
+      { uses: ['livesAlone'], text: '一人だと、帰ってから、さみしくない?',
         choices: [
-          { type: 'agree',   text: 'じゃあ、お茶くらいなら', d: -12, reply: 'うん。ありがとう' },
-          { type: 'deflect', text: '部屋が散らかってるので', reply: '気にしないのに' },
-          { type: 'deny',    text: '来ないでください', reply: '……来ないで、か' },
+          { type: 'agree',   text: '少しだけ、そうかもしれません', d: -6, reply: 'うん。……だよね' },
+          { type: 'deflect', text: 'テレビ、つけっぱなしなので', reply: 'はは。それ、いいね' },
+          { type: 'deny',    text: '放っておいてください', reply: '……うん。ごめん' },
           NOBODY,
         ] },
-      { uses: [], text: '帰ったら、誰か待ってるの?' },
+      { uses: [], text: '帰ったら、まず何するの?' },
     ],
     choices: [
-      { type: 'agree',   text: 'いえ、誰も。一人なので', leaks: ['livesAlone'],
-        reply: { uses: ['livesAlone'], text: 'そう。一人、なんだ' } },
-      { type: 'deflect', text: 'どうでしょうね', reply: '秘密? まあ、いいけど' },
+      { type: 'agree',   text: 'ごはんですね。一人なので、適当に', leaks: ['livesAlone'],
+        reply: { uses: ['livesAlone'], text: 'そっか。……適当でも、ちゃんと食べなよ' } },
+      { type: 'deflect', text: 'どうでしょうね', reply: 'はは。決めてないんだ' },
       { type: 'deny',    text: 'あなたには関係ありません', reply: '……関係ない、か' },
       NOBODY,
     ],
@@ -401,7 +401,7 @@ export const NODES = [
       { type: 'agree',   text: '家の前まで、お願いします', d: -100, reply: 'もちろん' },
       { type: 'deflect', text: '今日はここで。おやすみなさい', d: 0, reply: '' },
       { type: 'deny',    text: 'ここで帰ってください。本当に', reply: '' },
-      { type: 'callout', callout: 'none', text: '（窓の明かりに向かって声を上げる）', reply: '……誰も出てこないよ' },
+      { type: 'callout', callout: 'none', text: '（窓の明かりに向かって声を上げる）', reply: '……大丈夫。落ち着いて' },
     ],
   },
 
@@ -410,12 +410,12 @@ export const NODES = [
     id: 't1', zone: 4, at: 0.12, timeLimit: 8,
     variants: [
       { uses: ['homeDirection'], text: '公園の手前、じゃなかったっけ。……こっち、反対だよ' },
-      { uses: [], text: 'あれ、こっち? ……さっき、曲がるほう見てなかった?' },
+      { uses: [], text: 'あれ、こっち? ……そっか。じゃあ、遠回りしよう' },
     ],
     choices: [
       { type: 'agree',   text: 'ちょっと、寄りたいところがあって', reply: 'そうなんだ。……言ってくれればいいのに' },
       { type: 'deflect', text: 'こっちのほうが、明るいので', reply: '……明るいほうが、安心?' },
-      { type: 'deny',    text: '家の場所は、知られたくないので', reply: '……そっか。疑われてるんだ、俺' },
+      { type: 'deny',    text: '家の場所は、知られたくないので', reply: '……そっか。うん、いいよ。言わなくて' },
       { type: 'callout', callout: 'weak', text: '（明かりの下を歩く人に目を向ける）', reply: '知り合い? ……違うか' },
     ],
   },
@@ -425,7 +425,7 @@ export const NODES = [
     choices: [
       { type: 'agree',   text: 'すぐ済みますから', reply: 'うん。ゆっくりでいいよ。待ってるから' },
       { type: 'deflect', text: '飲み物を切らしてて', reply: 'そっか。喉、渇くよね' },
-      { type: 'deny',    text: '一人で行きます', reply: 'わかった。……じゃあ、見えるところにいる' },
+      { type: 'deny',    text: '一人で行きます', reply: 'わかった。……じゃあ、ここで待ってる' },
       { type: 'callout', callout: 'strong', text: '「すみません!」（店先の店員に）', reply: '' },
     ],
   },
@@ -444,60 +444,59 @@ export const NODES = [
 // 自宅の角の手前で、1回だけ選ぶ。before 番目の会話に入る前に出る。
 export const FORK = {
   before: 15, stopAt: 231, timeLimit: 9, detourNode: 19,
-  hint: 'ここを曲がれば、家。', nudge: '……どっち?',
-  silent: '（足が、いつもの角を曲がる）',
+  hint: 'ここを曲がれば、家。……たぶん。', nudge: '……どっち?',
+  silent: '（足が、勝手に角を曲がる）',
   choices: [
     { type: 'home',   text: '角を曲がる。いつもの暗い道', d: 0, a: -4 },
     { type: 'detour', text: 'まっすぐ行く。明るいコンビニのほうへ', d: 6, a: 16 },
   ],
   // 曲がった瞬間に、家の方角を知られる
-  seen: { fresh: '……へえ。ここ、曲がるんだ', known: '……やっぱり、ここだ' },
-  note: { home: '曲がる角を見せた。家の場所は、知られている。', kept: '遠回りをした。家の場所は、知られていない。', told: '遠回りをした。けれど、家の場所はもう話している。', escorted: '遠回りをした。それでも、家まで付いてこられた。' },
+  seen: { fresh: '……うん。曲がるんだね', known: 'うん。……覚えてるね' },
 };
 
 // 別れ際の台詞。coldRead は「具体的な事実を一切含まない」ことを示す唯一の例外タグ。
 // 「ずらす」が3回続いた時の相手の反応。豹変の前に必ず言葉で警告する。
-export const DEFLECT_WARN = ['……あれ、話しづらい?', 'また話、変えたね', 'ねえ。ちゃんと答えてよ'];
+export const DEFLECT_WARN = ['……あれ、話しづらい?', 'また話、変えたね', '……ほんとは、分からない?'];
 
 // 黙っている時に間を突く一言。early は普通の人、later は違和感が育ってから。
 export const NUDGES = {
   early: ['あれ、覚えてない?', 'ごめん、急に話しかけすぎた?', '……考えごと?', 'あ、聞こえなかった?'],
-  later: ['……どうして黙るの?', 'ねえ。今、何か考えてたでしょ', '……覚えてない?', 'いいよ、待ってる。急がないから'],
+  later: ['……思い出せそう?', '……誰だろう、って顔してる', '……覚えてない?', 'いいよ、待ってる。急がないから'],
 };
 
-// 大通りで初めて助けを求めた時。仲のいい2人に見えて、笑って通り過ぎられる。
-export const PASSERBY = { text: 'ふふ。仲いいですね', stranger: 'はは。よく言われます' };
+// 大通りで初めて助けを求めた時。向こうは、2人を見慣れている。
+export const PASSERBY = { text: 'あら、こんばんは。今日も、お二人?', stranger: 'はは。そうなんです', thought: '……今日も?' };
 
 // 店の人に初めて助けを求めた時。相手がうまく取り繕う。2回目か、店の中へ入れば助かる。
-export const COVER = { text: 'はい? ……ああ、お連れさんですか', stranger: 'すみません。この人、ちょっと疲れてるみたいで' };
+export const COVER = { text: 'どうしました? ……いつも一緒の方じゃないですか', stranger: 'すみません。今日、ちょっと疲れてるみたいで', thought: '自分だけが、この人を知らない。' };
+
+// 商店街に入ると必ず聞こえる。周りの人は、2人のことを知っている。
+export const GREET = { before: 10, who: '店の奥の声', text: 'お、今日も二人か。おかえり', stranger: 'ただいま', thought: '店の人も、この人を知っている。' };
 
 // 名字を話していると、名前を呼んで信用させる。助かるまでにもう1回かかる。
 export const COVER_NAMED = [
-  { text: 'はい? ……ああ、お連れさんですか', stranger: '佐伯さん、お店の人、困ってるよ。……すみません' },
-  { text: '……早く、仲直りしてくださいね', stranger: 'ほら、佐伯さん。行こう' },
+  { text: 'どうしました? ……いつも一緒の方じゃないですか', stranger: '佐伯さん、大丈夫だよ。……すみません', thought: '自分だけが、この人を知らない。' },
+  { text: 'その人は、大丈夫な人ですよ。……ね?', stranger: 'ありがとうございます。……佐伯さん、行こう', thought: 'おかしいのは、自分のほう?' },
 ];
 
-// 断られた時、漏らされた情報を1つずつ使って引き止める。各1回だけ。脅さず、心配する口ぶりで。
+// 断られた時、漏らされた情報を1つずつ使って引き止める。各1回だけ。さっき自分で話したことなので、他人だとは言い張れない。
 export const HOLD = {
-  workplace:  '疲れてるんだよ。印刷の仕事、残業ばっかりなんでしょ',
-  mother:     'そんな言い方。……お母さんが聞いたら、心配するよ。腰、悪いのに',
-  livesAlone: 'でも、一人なんでしょ。……何かあったら、困るじゃない',
+  workplace:  'え? ……さっき、印刷の仕事の話、してくれたのに',
+  mother:     '……お母さんの腰のこと、話してくれたばっかりだよ',
+  livesAlone: '一人暮らしの話、してくれたのに。……急に、どうしたの',
 };
 
-// 後日談。uses を全部話していた時、上から最初の1つだけが結末に付く。
-export const AFTERMATH = [
-  { uses: ['name', 'mother'], text: '日曜、母から電話が来た。「お友達って人から電話があってね。腰の具合、聞いてくれたよ」' },
-  { uses: ['workplace'], text: '翌週、会社の受付に伝言が残っていた。「この前はどうも。また一緒に帰ろう」' },
-  { uses: ['name', 'homeDirection'], text: '翌朝、郵便受けに切手のない封筒があった。宛名は「佐伯さん」。' },
-  { uses: ['homeDirection'], when: { told: true }, text: '数日後の夜、公園のベンチに彼が座っていた。' },
-  { uses: ['homeDirection'], when: { shown: true }, text: '次の夜、角の街灯の下に、彼が立っていた。' },
-  { uses: ['name'], text: '次の日、駅前で名前を呼ばれた。「佐伯さん」' },
-  { uses: ['livesAlone'], text: 'その夜は、部屋の明かりを消せなかった。' },
+// 結末のあとに開く、母とのやり取り。同じことを毎日くり返していると、ここで分かる。
+export const CHAT = [
+  { day: 'おととい' }, { from: 'mother', text: '今日も、あの人と一緒に帰れた?' }, { from: 'me', text: '誰のこと?' },
+  { day: '昨日' }, { from: 'mother', text: '今日も、あの人と一緒に帰れた?' }, { from: 'me', text: '誰のこと?' },
+  { from: 'mother', photo: 'people/photo.jpg' }, { from: 'mother', text: 'この人よ。毎晩、一緒に歩いてくれてるの' }, { from: 'me', text: '知らない人だよ' },
+  { day: '今日' }, { from: 'mother', text: '今日も、あの人と一緒に帰れた?' },
 ];
-export const AFTERMATH_NONE = 'それきり、彼には会っていない。';
+export const CHAT_DRAFT = '誰のこと?';
 
 // 走って逃げきれず、振り向いた時の一言
-export const CHASE_LINES = ['びっくりした。……急に走るから', '……また走る? いいよ、付き合うよ'];
+export const CHASE_LINES = ['どうしたの、急に。……忘れ物?', '……大丈夫。ゆっくりで、いいから'];
 
 export const FAREWELL = [
   { uses: ['mother'], text: 'じゃあね。お母さんの腰、お大事にって伝えて' },
@@ -507,27 +506,26 @@ export const FAREWELL = [
 export const ENDINGS = {
   farewell: {
     title: '別れ際',
-    lines: ['彼は来た道を、同じ歩幅で戻っていった。', '角を曲がるまで、一度も振り返らなかった。'],
+    lines: ['彼は来た道を、ゆっくり戻っていった。', '見送られていたのは、自分のほうだった気がする。'],
   },
   escort: {
     title: '家の前まで',
-    lines: ['家まで、肩が触れそうな距離で歩いた。', '玄関の前で、彼は表札のあたりを少し眺めた。', '「じゃ、また明日」'],
+    lines: ['鍵を探しているあいだ、彼は明かりの下で待っていてくれた。', '「じゃ、また明日」', 'また、と言われた。'],
   },
   turn: {
     title: '知らないふり',
-    lines: ['笑顔が消えるのに、音はしなかった。', '「……なんで、知らないふりするの」', '彼は一歩も動かない。あなたも、動けない。'],
+    lines: ['笑顔が消えるのに、音はしなかった。', '「……今日も、だめか」', '彼は怒らなかった。ただ、少し泣きそうな顔をした。'],
   },
   shop: {
     title: '明かりの中',
-    lines: ['店の中へ駆け込む。明かりがまぶしい。', 'ガラスの向こうで、彼は小さく手を振っている。',
-      '店の人が言った。「お連れの方、外で待ってるそうですよ」'],
+    lines: ['店の中へ駆け込む。知らない人に付いてこられた、と話した。', '店の人は、困ったように笑った。', '「今日も、思い出せませんか」'],
   },
   station: {
     title: '駅前に戻る',
-    lines: ['人波に紛れて、息を整える。', '振り返ると、彼は横断歩道の向こうで手を振っていた。', '帰り道は、あの小道しかない。'],
+    lines: ['人波に紛れて、息を整える。', '彼は横断歩道の向こうで、じっと待っている。', '帰り道が、思い出せない。'],
   },
   home_seen: {
     title: '鍵をかける',
-    lines: ['走って、玄関に飛び込んで、鍵をかけた。', 'ドアスコープの向こう、角の街灯の下に、彼が立っている。', 'こちらを見て、軽く会釈をした。'],
+    lines: ['走って、玄関に飛び込んで、鍵をかけた。', 'ドアの内側に、貼り紙があった。', '「彼は、知っている人」。自分の字だった。'],
   },
 };

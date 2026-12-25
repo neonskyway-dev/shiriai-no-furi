@@ -1,5 +1,5 @@
 // 判定ロジック（DOM / 3D に依存しない純粋関数群）
-import { TUNING as T, ZONES, NODES, FAREWELL, RUN_RULES, DEFLECT_WARN, NUDGES, PASSERBY, COVER, COVER_NAMED, HOLD, AFTERMATH, AFTERMATH_NONE, CHASE_LINES, FORK, unease } from './data.js';
+import { TUNING as T, ZONES, NODES, FAREWELL, RUN_RULES, DEFLECT_WARN, NUDGES, PASSERBY, COVER, COVER_NAMED, HOLD, CHASE_LINES, FORK, unease } from './data.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -8,8 +8,8 @@ export function createState(varied = false) {
   return {
     distance: T.startDistance, attitude: T.startAttitude,
     drain: 0, agreeStreak: 0, deflectStreak: 0,
-    alts: varied ? NODES.filter((n) => n.alt && Math.random() < 0.6).map((n) => n.id) : [],
-    leaked: [], used: 0, passed: false, covered: 0, held: [], exploited: [], agreed: 0, chases: 0, nudges: 0, route: null, showedHome: false, nodeIdx: 0, coldRead: false,
+    alts: varied ? NODES.filter((n) => n.alt && (n.id === 'm1' || Math.random() < 0.6)).map((n) => n.id) : [],
+    leaked: [], used: 0, passed: false, greeted: false, covered: 0, held: [], exploited: [], agreed: 0, chases: 0, nudges: 0, route: null, showedHome: false, nodeIdx: 0, coldRead: false,
   };
 }
 
@@ -107,14 +107,6 @@ export function applyChoice(st, node, variant, choiceIdx) {
 }
 
 function exploit(st, fact) { if (!st.exploited.includes(fact)) st.exploited.push(fact); }
-
-// 逃げきれた、または別れられた後の話。何を話したかで変わる
-export function pickAftermath(st, ending) {
-  if (!['farewell', 'shop', 'home_seen'].includes(ending)) return null;
-  const hit = AFTERMATH.find((x) => usable(x, st));
-  if (hit) { hit.uses.forEach((f) => { if (!(f === 'homeDirection' && st.showedHome)) exploit(st, f); }); return hit.text; }
-  return st.leaked.length || st.coldRead ? null : AFTERMATH_NONE;
-}
 
 // 距離が 0 になっても、その場では終わらない。肩の触れる距離のまま、家まで付いてくる。
 export function checkEnd(st) {
