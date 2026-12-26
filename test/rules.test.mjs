@@ -168,3 +168,7 @@ console.log('OK');
 { const { HOMECOMING } = await import('../js/data.js'); assert.deepEqual(Object.keys(HOMECOMING).sort(), Object.keys(ENDINGS).sort(), '玄関の一言が全部の結末にある'); }
 { const fs = await import('node:fs'), { VOICES } = await import('../js/data.js'), src = ['data', 'main'].map((f) => fs.readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8')).join('').replace(/export const VOICES = \{[\s\S]*?\n\};/, '');
   for (const [text, v] of Object.entries(VOICES)) { assert.ok(src.includes(`'${text}'`) || src.includes(`「${text}」`), `声の台詞が本文にない: ${text}`); assert.ok(fs.existsSync(new URL(`../sound/v_${v}.mp3`, import.meta.url)), v); } console.log('声 OK'); }
+
+// 手紙の文面を変えたら tools/hand_strokes.py を回す必要がある。データにない字が残っていないこと
+{ const fs = await import('node:fs'), { STROKES } = await import('../js/strokes.js'), h = fs.readFileSync(new URL('../js/home.js', import.meta.url), 'utf8');
+  const t = h.slice(h.indexOf('const LETTER'), h.indexOf('export function makeHome')).replace(/\/\/.*/g, '').replace(/\\n/g, ''); for (const c of t.match(/[ぁ-んァ-ヶ一-龠]/g)) assert.ok(STROKES[c], `書き順データにない字: ${c}`); console.log('手書き OK'); }
