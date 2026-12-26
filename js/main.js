@@ -153,7 +153,7 @@ async function conversation(run) {
       if (game.meet) { await wait(0.7, run); game.meet = 0.45; }
       game.lookTarget = innerWidth < innerHeight ? 0.98 : 0.8;
       if (st.nodeIdx === 0) hint('……誰だっけ。思い出せない。とりあえず、話を合わせよう。', 7);
-      $('coach').textContent = (st.first && COACH[st.nodeIdx]) || '';
+      $('coach').textContent = st.first && st.nodeIdx === 0 ? COACH : '';
       const idx = await choose(v, node.timeLimit, run);
       const r = applyChoice(st, node, v, idx);
       game.inNode = false; game.talking = false; game.meet = 0;

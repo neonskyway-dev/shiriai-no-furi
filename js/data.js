@@ -87,7 +87,7 @@ export const NODES = [
     id: 'm3', zone: 0, at: 0.68, timeLimit: 8,
     variants: [{ uses: [], text: 'ごめん、ど忘れ。……名前、なんて呼んでたっけ' }],
     choices: [
-      { type: 'agree',   text: '佐伯ですよ。忘れないでください', leaks: ['name'],
+      { type: 'agree',   text: 'えっと……たしか、佐伯さん、って', leaks: ['name'],
         reply: { uses: ['name'], text: 'そうそう、佐伯さん。佐伯さんだ' } },
       { type: 'deflect', text: '呼び方なんて、何でもいいですよ', reply: 'そう? じゃあ、今まで通りで' },
       { type: 'deny',    text: '名前をご存じないなら、やっぱり人違いです', reply: 'ほんとごめん。顔は覚えてるんだけどなあ' },
@@ -99,7 +99,7 @@ export const NODES = [
         { uses: [], text: '連絡先、整理しててさ。名前の漢字、どう書くんだっけ' },
       ],
       choices: [
-        { type: 'agree', text: '佐伯です。にんべんの、佐伯', leaks: ['name'], reply: { uses: ['name'], text: '佐伯さん。そうだ、それだ' } },
+        { type: 'agree', text: 'にんべんのほうです。佐伯の、佐', leaks: ['name'], reply: { uses: ['name'], text: '佐伯さん。そうだ、それだ' } },
         { type: 'deflect', text: '普通の字ですよ', reply: '普通、か。今度、教えてよ' },
         { type: 'deny', text: '知らない方に、名前は教えません', reply: '……厳しいなあ。忘れただけなのに' },
         { type: 'callout', callout: 'weak', text: '（信号待ちの人たちの方へ寄る）', reply: 'そっち混んでるよ。大丈夫?' },
@@ -113,7 +113,7 @@ export const NODES = [
       { uses: [], text: '仕事はまだ、あそこ?' },
     ],
     choices: [
-      { type: 'agree',   text: 'ええ、まだ印刷会社です。残業ばっかりで', leaks: ['workplace'],
+      { type: 'agree',   text: 'ええ、まあ。今日も刷り直しで、この時間で', leaks: ['workplace'],
         reply: { uses: ['workplace'], text: '印刷かあ。大変だよね、あそこ' } },
       { type: 'deflect', text: 'まあ、ぼちぼちです', reply: 'ぼちぼちが一番だよ' },
       { type: 'deny',    text: '「あそこ」って、どこのことですか', reply: 'あ、ごめん。変わってたら失礼だったね' },
@@ -126,7 +126,7 @@ export const NODES = [
         { uses: [], text: '今日も残業? 遅いね' },
       ],
       choices: [
-        { type: 'agree', text: 'ええ。印刷会社なんて、残業ばっかりで', leaks: ['workplace'], reply: { uses: ['workplace'], text: '印刷か。体、壊さないでよ' } },
+        { type: 'agree', text: 'ええ。……まだ、インクの匂いします?', leaks: ['workplace'], reply: { uses: ['workplace'], text: '印刷か。体、壊さないでよ' } },
         { type: 'deflect', text: 'そちらこそ、遅いですね', reply: '俺? 俺はいつも、これくらい' },
         { type: 'deny', text: '仕事の話は、したくないです', reply: 'そっか。疲れてるんだね' },
         { type: 'callout', callout: 'weak', text: '「すみません、今何時ですか」（通行人に）', reply: '七時過ぎだね。急いでた?' },
@@ -139,7 +139,7 @@ export const NODES = [
     id: 'a1', zone: 1, at: 0.12, timeLimit: 8,
     variants: [{ uses: [], text: '静かだね、この道。……足元、見える?' }],
     choices: [
-      { type: 'agree',   text: '慣れてますから。一人暮らしも長いので', leaks: ['livesAlone'],
+      { type: 'agree',   text: 'ええ。急いで帰っても、誰も待ってないので', leaks: ['livesAlone'],
         reply: { uses: ['livesAlone'], text: 'そっか。……ちゃんと食べてる?' } },
       { type: 'deflect', text: '猫がよくいるんですよ、このへん', reply: '猫かあ。今日はいないね' },
       { type: 'deny',    text: 'あの、どこまで付いてくるんですか', reply: '付いてくる、って。……言い方' },
@@ -150,7 +150,7 @@ export const NODES = [
         { uses: [], text: 'この道、いつも通るの? ……誰とも会わないね' },
       ],
       choices: [
-        { type: 'agree', text: '近いので。帰っても一人ですし、急ぎませんけど', leaks: ['livesAlone'], reply: { uses: ['livesAlone'], text: '一人、か。……気楽でいいね' } },
+        { type: 'agree', text: '近いので。……まあ、待ってる人もいないですし', leaks: ['livesAlone'], reply: { uses: ['livesAlone'], text: '一人、か。……気楽でいいね' } },
         { type: 'deflect', text: '星、今日はよく見えますね', reply: 'ほんとだ。……こういう時間、いいね' },
         { type: 'deny', text: '少し、離れて歩いてもらえますか', reply: '……うん。これくらい?' },
         NOBODY,
@@ -164,7 +164,7 @@ export const NODES = [
       { uses: [], text: 'ご家族は元気? 最近、会えてる?' },
     ],
     choices: [
-      { type: 'agree',   text: '母が腰を悪くして。実家にはよく電話してます', leaks: ['mother'],
+      { type: 'agree',   text: 'まあ、元気です。母の腰が、ちょっとあれですけど', leaks: ['mother'],
         reply: { uses: ['mother'], text: '腰かあ。お母さん、心配だね' } },
       { type: 'deflect', text: 'どうでしょう。そちらは、お変わりないですか', reply: '俺? 俺はずっとこんな感じ' },
       { type: 'deny',    text: '家族の話は、ちょっと', reply: '……そう。聞いちゃいけなかった?' },
@@ -173,7 +173,7 @@ export const NODES = [
     alt: { // 2回目以降。真相を知って聞くと、夫の言葉だと分かる
       variants: [{ uses: [], text: '困った時に、電話できる人はいる? ……いるなら、いいんだ' }],
       choices: [
-        { type: 'agree', text: '母に。腰が悪いので、心配はかけたくないですけど', leaks: ['mother'], reply: { uses: ['mother'], text: 'うん。……お母さん、声を聞くだけで喜ぶよ' } },
+        { type: 'agree', text: 'あ、母に電話……。腰、痛いって言ってたな', leaks: ['mother'], reply: { uses: ['mother'], text: 'うん。……お母さん、声を聞くだけで喜ぶよ' } },
         { type: 'deflect', text: 'まあ、なんとかなってます', reply: 'そっか。……なんとか、してるんだね' },
         { type: 'deny', text: 'なんでそんなこと、聞くんですか', reply: '……心配だから。それだけ' },
         NOBODY,
@@ -229,7 +229,7 @@ export const NODES = [
     id: 's3', zone: 2, at: 0.58, timeLimit: 9,
     variants: [{ uses: [], text: '家、もうすぐだよね。送ってくよ' }],
     choices: [
-      { type: 'agree',   text: 'この先の、公園の手前を曲がったところです', leaks: ['homeDirection'],
+      { type: 'agree',   text: '大丈夫です、公園まで行かないくらいなんで', leaks: ['homeDirection'],
         reply: { uses: ['homeDirection'], text: '公園の手前ね。うん、分かった' } },
       { type: 'deflect', text: 'まだ少し歩きます', reply: 'じゃあ、まだ話せるね' },
       { type: 'deny',    text: 'ここで結構です。ここで別れましょう', reply: 'ここで? ……もうちょっとだけ、いいでしょ' },
@@ -238,7 +238,7 @@ export const NODES = [
     alt: { // 2回目以降。真相を知って聞くと、夫の言葉だと分かる
       variants: [{ uses: [], text: '夕飯、何がいい? ……あ、いや。何、食べるのかなって' }],
       choices: [
-        { type: 'agree', text: '近所で買って帰ります。公園の手前に、店があるので', leaks: ['homeDirection'], reply: { uses: ['homeDirection'], text: '公園の手前の。……あそこ、おいしいよね' } },
+        { type: 'agree', text: '近所のお惣菜ですかね。公園の手前の', leaks: ['homeDirection'], reply: { uses: ['homeDirection'], text: '公園の手前の。……あそこ、おいしいよね' } },
         { type: 'deflect', text: 'まだ、決めてません', reply: 'じゃあ、温かいものにしよう。……しなよ、温かいもの' },
         { type: 'deny', text: 'あなたには、関係ないです', reply: '……そうだね。ごめん' },
         { type: 'callout', callout: 'strong', text: '「あの、すみません!」（店の中へ）', reply: '' },
@@ -260,7 +260,7 @@ export const NODES = [
       { uses: [], text: '帰ったら、まず何するの?' },
     ],
     choices: [
-      { type: 'agree',   text: 'ごはんですね。一人なので、適当に', leaks: ['livesAlone'],
+      { type: 'agree',   text: 'ごはんですね。誰も待ってないので、適当に', leaks: ['livesAlone'],
         reply: { uses: ['livesAlone'], text: 'そっか。……適当でも、ちゃんと食べなよ' } },
       { type: 'deflect', text: 'どうでしょうね', reply: 'はは。決めてないんだ' },
       { type: 'deny',    text: 'あなたには関係ありません', reply: '……関係ない、か' },
@@ -382,7 +382,7 @@ export const COVER_NAMED = [
 export const HOLD = {
   workplace:  'え? ……さっき、印刷の仕事の話、してくれたのに',
   mother:     '……お母さんの腰のこと、話してくれたばっかりだよ',
-  livesAlone: '一人暮らしの話、してくれたのに。……急に、どうしたの',
+  livesAlone: '一人だって、話してくれたのに。……急に、どうしたの',
 };
 
 // 走って逃げきれず、振り向いた時の一言
@@ -398,14 +398,14 @@ export const HOMECOMING = {
   escort: '今日は、最後まで一緒に歩けた',
 };
 
-// 初めて遊ぶ人にだけ、選択肢の上に出す一言。会話の順番
-export const COACH = ['返事を選ぶ。黙っていると、寄ってくる', '話を合わせると、怪しまれない。でも、近くなる', '「知らない」と言うと、離れられる', '暗い道で断ると、こじれやすい。「走る」は長押し'];
+// 初めて遊ぶ人の、最初の会話にだけ出す一言。あとは自分で気づいてもらう
+export const COACH = '返事を選ぶ。黙っていると、寄ってくる';
 
 // 途中で話したことを、玄関で1つだけ彼が返す。どれも、話した時とは意味が変わって聞こえる
 export const RECALL = {
   name: '佐伯さん、かあ。……今は、俺も佐伯なんだけどな',
   workplace: '印刷の仕事の話、毎日聞いてる。……毎日、楽しそうなんだ',
-  livesAlone: '一人暮らしって言われるの、毎回ちょっと効くなあ',
+  livesAlone: '誰も待ってないって言われるの、毎回ちょっと効くなあ',
   mother: 'お母さんの腰、もう良くなったよ。……先週、一緒に会いに行ったんだ',
 };
 
