@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { ZONES } from './data.js';
 import { makeFigure, loadPeople, cadence } from './figure.js';
+import { makeHome } from './home.js';
 
 const PI = Math.PI;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -561,7 +562,11 @@ export async function createWorld(canvas, onProgress) {
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const tmpC = new THREE.Color(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
 
+  const home = makeHome({ scene, camera, stranger, faceLight, fill, lights, hemi, moon: moon });
+  function updateHome(dt, v) { home.update(dt, v, canvas.clientWidth / canvas.clientHeight); renderer.render(scene, camera); }
+
   function update(dt, v) {
+    home.leave();
     st.time += dt;
     const p = pathAt(v.s);
     st.bob += dt * cadence(v.speed);
@@ -740,5 +745,5 @@ export async function createWorld(canvas, onProgress) {
   resize();
   // 店の人が後ろになる時は、少し先に立ち直させる（こちらは彼のほうを向いていて見えない）
   const meetClerk = (at) => { if (at == null) { clerk.group.position.z = -124; return; } const z = -90 - (at - ZONE_START[2]); if (clerk.group.position.z > z - 2.5) clerk.group.position.z = z - 5; };
-  return { meetClerk, update, resize, ZONES };
+  return { updateHome, prepareHome: home.prepare, meetClerk, update, resize, ZONES };
 }

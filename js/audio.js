@@ -64,6 +64,12 @@ export function createAudio() {
       tone(((low ? 105 : 150) + Math.random() * 22) * pitch, 90 * pitch, 0.05, 0.018 + near * near * 0.075, f, 'triangle');
       if (near > 0.72) burst(2300, 0.06, (near - 0.72) * 0.09, pan);
     },
+    // 玄関の音
+    thump: (far = 0) => { burst(170, 0.22, 0.5 * (1 - far), 0, 'lowpass'); burst(900, 0.05, 0.14 * (1 - far)); },
+    click: () => { burst(3200, 0.025, 0.3); burst(1500, 0.05, 0.16); },
+    keys: () => { for (let i = 0; i < 5; i++) tone(3300 + Math.random() * 1500, 2900, 0.05, 0.02, master, 'triangle', i * 0.07 + Math.random() * 0.03); },
+    // 低い音が、ふくらんで消える
+    swell: () => { for (const f of [49, 51.5, 73, 98.6]) { if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 5.5); o.connect(g); g.connect(master); o.start(t); o.stop(t + 5.6); } },
     tick: () => burst(2400, 0.03, 0.05),
     // 街の音だけを sec 秒消す。相手が黙った瞬間に使う。
     hush(sec) {
