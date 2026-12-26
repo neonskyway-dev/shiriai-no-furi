@@ -164,12 +164,12 @@ async function conversation(run) {
       snapshot();
       lay($('reply'), r.playerText);
       game.lookTarget = 1;
-      await wait(1.05, run);
-      if (r.passed) { await passBy(run); } else if (r.covered) { await cover(r.covered, run); } else if (r.reply && r.reply.text) { await say(r.reply.text, run); await wait(1.15, run); }
+      await wait(1.5, run);
+      if (r.passed) { await passBy(run); } else if (r.covered) { await cover(r.covered, run); } else if (r.reply && r.reply.text) { await say(r.reply.text, run); await wait(1.5, run); }
       if (r.ending) return finish(r.ending);
       clearLines();
       game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(st.used);
-      await wait(0.8, run);
+      await wait(1.2, run);
     }
   } catch (e) { if (e !== CANCEL) throw e; }
 }
