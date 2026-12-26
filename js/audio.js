@@ -1,7 +1,7 @@
-// 足音・ドア・錠・街は録音（sound/、CC0）。彼の大事な台詞は音声合成で作った声（sound/v_*.mp3）。ほかの話し声・心音・低い唸り・残響は WebAudio で合成する。
+// 足音・ドア・錠・街は録音（sound/、CC0）。台詞は音声合成で作った声（sound/v_*.mp3）。声が読めない時の話し声・心音・低い唸り・残響は WebAudio で合成する。
 // 街の音は bed にまとめてあり、hush() で街だけを消せる。足音と心音は消えない。
-import { VOICES } from './data.js';
-const FILES = ['step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'shut', 'open', 'lock', 'unlock', 'keys', 'on', 'off', 'road', ...Object.values(VOICES).map((v) => 'v_' + v)];
+import { VOICES } from './voices.js';
+const FILES = ['step1', 'step2', 'step3', 'step4', 'step5', 'step6', 'shut', 'open', 'lock', 'unlock', 'keys', 'on', 'off', 'road'];
 // 残響の深さ。大通り / 小道 / 商店街 / 自宅の角 / コンビニの通り
 const WET = [0.06, 0.42, 0.14, 0.3, 0.12];
 
@@ -9,7 +9,12 @@ export function createAudio() {
   let ctx = null, master, bed, city, road, drone, ring, buzz, wet, noiseBuf, muted = false;
   let hushUntil = 0, beatT = 0, chirpT = 2, chirpN = 0, clock = 0, tickT = 0, foot = 0, vowel = 0, speaking = null;
   const raw = {}, buf = {};
-  for (const n of FILES) raw[n] = fetch(`sound/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); // なくても合成音で鳴らす
+  const load = (n) => { raw[n] = fetch(`sound/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); if (ctx) decode(n); }; // なくても合成音で鳴らす
+  const decode = (n) => { const p = raw[n]; p.then((a) => a && ctx.decodeAudioData(a, (b) => {
+    if (raw[n] !== p) return; buf[n] = b;
+    if (n === 'road') { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 1; s.loopEnd = 21; s.connect(road); s.start(0, 1); }
+  }, () => {})); };
+  FILES.forEach(load);
 
   function start() {
     if (ctx) { ctx.resume?.(); return; }
@@ -43,10 +48,7 @@ export function createAudio() {
     // 街の音が消えたあとに残る、かすかな耳鳴り
     ring = ctx.createGain(); ring.gain.value = 0; ring.connect(master);
     const ro = ctx.createOscillator(); ro.type = 'sine'; ro.frequency.value = 6100; ro.connect(ring); ro.start();
-    for (const n of FILES) raw[n].then((a) => a && ctx.decodeAudioData(a, (b) => {
-      buf[n] = b;
-      if (n === 'road') { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 1; s.loopEnd = 21; s.connect(road); s.start(0, 1); }
-    }, () => {}));
+    Object.keys(raw).forEach(decode);
   }
   // 一時停止と、画面を離れた時
   function pause(on) { if (ctx) (on ? ctx.suspend?.() : ctx.resume?.()); }
@@ -99,6 +101,12 @@ export function createAudio() {
     return sample(n, vol, { pan, cut: far ? 900 : 0, echo: 0.35 + far * 0.6, keep: true }) ? buf[n].duration : 0;
   },
   hushVoice, now: () => (ctx ? ctx.currentTime : 0),
+  // これから要りそうな台詞の声だけを読んでおき、過ぎた分は捨てる
+  want(texts) {
+    const need = new Set(texts.filter((t) => VOICES[t]).map((t) => 'v_' + VOICES[t]));
+    for (const n of Object.keys(raw)) if (n.startsWith('v_') && !need.has(n)) { delete raw[n]; delete buf[n]; }
+    for (const n of need) if (!raw[n]) load(n);
+  },
   // 言葉にならない話し声。near(0..1) が上がるほどこもりが取れ、最後は息づかいまで混じる
     blip(low, pan = 0, near = 0.5, pitch = 1) {
       if (!ctx) return;

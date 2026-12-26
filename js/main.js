@@ -1,9 +1,10 @@
 // 進行と画面。判定は logic.js、描画は world.js に任せる。
-import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, HOMECOMING, REMINDER, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
+import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, HOMECOMING, RECALL, WHAT_IF, ALL_SEEN, POST_LINES, NODES, FAREWELL, HOLD, NUDGES, DEFLECT_WARN, CHASE_LINES, COVER, COVER_NAMED, COACH, REMINDER, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
 import { createState, pickVariant, applyChoice, pickFarewell, tick, tryRun, tooClose, hesitate, chaseLine, atFork, applyFork, currentNode, canRun } from './logic.js';
 import { createWorld, PATH_LENGTH, ZONE_START, zoneAt, setRoute } from './world.js';
 import { createAudio } from './audio.js';
 import { cadence } from './figure.js';
+import { lay } from './phrase.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -46,21 +47,21 @@ async function say(text, run, who = '') {
   $('reply').textContent = '';
   el.textContent = ''; el.classList.add('on');
   game.talking = true;
-  const near = 1 - game.shownDist / 100, sec = who ? 0 : audio.speak(text, { pan: game.pan, vol: 0.6 + near * 0.4 });
-  await typing(text, sec, 0.2, 0.055, (i) => { el.textContent = text.slice(0, i); if (i % 2 && !sec) voice(who); }, run);
+  const near = 1 - game.shownDist / 100, sec = audio.speak(text, who ? { pan: -0.4, vol: 0.8 } : { pan: game.pan, vol: 0.6 + near * 0.4 });
+  await typing(text, sec, 0.2, 0.055, (i) => { lay(el, text, i, true); if (i % 2 && !sec) voice(who); }, run);
   game.talking = false;
   await wait(0.45, run);
 }
 // 文字を1つずつ出す。声がある台詞（sec > 0）は、声の再生位置に文字を合わせる。
 // 音が止められた時も進むよう、ゲーム内の時計でも遅れて進める
-async function typing(text, sec, stop, step, show, run) {
+async function typing(text, sec, stop, step, show, run, alive = () => true) {
   const one = (c) => (/[、。…?!]/.test(c) ? stop : step);
-  if (!sec) { for (let i = 1; i <= text.length; i++) { show(i); await wait(one(text[i - 1]), run); } return; }
+  if (!sec) { for (let i = 1; i <= text.length && alive(); i++) { show(i); await wait(one(text[i - 1]), run); } return; }
   const all = [...text].reduce((n, c) => n + one(c), 0), a0 = audio.now(), c0 = game.clock; let i = 0, t = 0;
   await until(() => {
     const k = Math.max(audio.now() - a0, (game.clock - c0) * 0.7) / sec * all;
     while (i < text.length && t <= k) { t += one(text[i]); show(++i); }
-    return k >= all;
+    return k >= all || !alive();
   }, run);
 }
 const voice = (who) => (who ? audio.blip(false, -0.45, 0.6, 1.7) : audio.blip(game.st.attitude >= 70, game.pan, 1 - game.shownDist / 100));
@@ -71,10 +72,11 @@ async function nudge(text, c, run) {
   try {
     el.textContent = ''; el.classList.add('on'); await wait(0.35, run);
     game.talking = true;
-    for (let i = 1; i <= text.length && game.choice === c; i++) { el.textContent = text.slice(0, i); if (i % 2) voice(''); await wait(/[、。…?]/.test(text[i - 1]) ? 0.18 : 0.06, run); }
+    const sec = audio.speak(text, { pan: game.pan, vol: 0.9 });
+    await typing(text, sec, 0.18, 0.06, (i) => { lay(el, text, i, true); if (i % 2 && !sec) voice(''); }, run, () => game.choice === c);
   } catch (e) { if (e !== CANCEL) throw e; }
   if (game.choice === c || !game.choice) game.talking = false;
-  if (!game.choice && el.classList.contains('on') && !el.textContent) el.textContent = text;
+  if (!game.choice && el.classList.contains('on')) lay(el, text, Infinity, true);
 }
 function clearLines() { $('who').textContent = ''; $('line').classList.remove('on'); $('line').textContent = ''; $('reply').textContent = ''; }
 
@@ -89,7 +91,7 @@ function choose(variant, limit, run) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'choice'; b.dataset.i = i;
     b.innerHTML = `<span class="key">${i + 1}</span><span class="say"></span>`;
-    b.querySelector('.say').textContent = c.text;
+    lay(b.querySelector('.say'), c.text);
     box.appendChild(b);
   });
   $('hud-choices').classList.add('on');
@@ -101,6 +103,16 @@ function choose(variant, limit, run) {
       cond: () => !game.choice || game.clock >= game.choice.deadline,
     });
   });
+}
+// いまの会話と次の会話、途中で挟まるかもしれない台詞
+const linesOf = (n) => { const r = (x) => (Array.isArray(x) ? x : [x]).map((y) => (typeof y === 'string' ? y : y?.text)); return !n ? [] : [n, ...n.variants].flatMap((v) => [v.text, ...(v.choices || []).flatMap((c) => r(c.reply))]).filter(Boolean); };
+const HOME_VOICES = ['……ただいま', '……あ、すみません。部屋、間違えました', '……うん', 'それだけで、いい', '……うん。開けなくて、いいよ', 'また明日、駅で待ってる', '……あれ? 久しぶり!'];
+function preload(st) {
+  const i = st.nodeIdx, near = [i, i + 1, ...(atFork(st) ? [FORK.detourNode] : [])].map((k) => currentNode({ ...st, nodeIdx: k })), zone = NODES[Math.min(i, NODES.length - 1)].zone;
+  audio.want([...near.flatMap(linesOf), ...NUDGES.early, ...NUDGES.later, ...DEFLECT_WARN, '……聞いてる?', ...CHASE_LINES, ...st.leaked.map((f) => HOLD[f]),
+    ...(zone === 0 ? [REMINDER.line, PASSERBY.text, PASSERBY.stranger] : []), ...(zone === 0 || zone === 1 ? [BLACKOUT.text, BLACKOUT.again, GREET.text, GREET.stranger] : []),
+    ...(zone === 1 || zone === 2 ? [NOTICE.text, NOTICE.again, ...[COVER, ...COVER_NAMED].flatMap((c) => [c.text, c.stranger]), GREET.text, GREET.stranger] : []),
+    ...(zone >= 2 ? [FORK.nudge, FORK.seen.fresh, FORK.seen.known, ...FAREWELL.map((f) => f.text)] : [])].filter(Boolean));
 }
 function closeChoices() { game.choice = null; $('hud-choices').classList.remove('on'); }
 function pickChoice(i) {
@@ -120,7 +132,7 @@ async function conversation(run) {
       await wait(2.6, run);
     } else await wait(1.2, run);
     for (;;) {
-      checkpoint();
+      checkpoint(); preload(st);
       if (atFork(st)) { if (await fork(run)) return; continue; }
       if (st.nodeIdx === GREET.before && !st.greeted) { st.greeted = true; await greet(run); }
       const node = currentNode(st);
@@ -133,19 +145,22 @@ async function conversation(run) {
       const v = pickVariant(node, st);
       game.inNode = true;
       game.lookTarget = 1; game.gaze = 1;
+      game.meet = st.nodeIdx === 0 ? 1 : 0; // 出会いの一言だけ、笑顔に目が寄る
       await say(v.text, run);
+      if (game.meet) { await wait(0.7, run); game.meet = 0.45; }
       game.lookTarget = innerWidth < innerHeight ? 0.98 : 0.8;
       if (st.nodeIdx === 0) hint('……誰だっけ。思い出せない。とりあえず、話を合わせよう。', 7);
+      $('coach').textContent = (st.first && COACH[st.nodeIdx]) || '';
       const idx = await choose(v, node.timeLimit, run);
       const r = applyChoice(st, node, v, idx);
-      game.inNode = false; game.talking = false;
+      game.inNode = false; game.talking = false; game.meet = 0;
       game.surge = 1.2;
       // 拒まれた瞬間と、はぐらかしに気づいた瞬間、笑顔が一度消えて街の音が止む
       // 顔がはっきり見えるのは、その区間で最初に拒んだ瞬間だけ
       if (r.type === 'deny' && game.shownIn !== node.zone) { game.revealHold = 2.1; game.shownIn = node.zone; }
       if (!r.passed && !r.held && (r.type === 'deny' || r.type === 'callout' || r.reply?.warn)) { game.faceDrop = r.reply?.warn ? 1.6 : 0.9; audio.hush(r.reply?.warn ? 4.5 : 2.6 + st.attitude / 40); }
       snapshot();
-      $('reply').textContent = r.playerText;
+      lay($('reply'), r.playerText);
       game.lookTarget = 1;
       await wait(1.5, run);
       if (r.passed) { await passBy(run); } else if (r.covered) { await cover(r.covered, run); } else if (r.reply && r.reply.text) { await say(r.reply.text, run); await wait(1.5, run); }
@@ -181,7 +196,7 @@ async function fork(run) {
   await wait(0.8, run);
   const r = applyFork(st, await choose({ choices: FORK.choices, fixed: true, nudge: FORK.nudge }, FORK.timeLimit, run));
   setRoute(r.route); hintTimer = 0; $('hint').classList.remove('on'); $('hint').textContent = '';
-  clearLines(); $('reply').textContent = r.playerText;
+  clearLines(); lay($('reply'), r.playerText);
   snapshot();
   if (r.ending) { finish(r.ending); return true; }
   await wait(1.6, run);
@@ -256,7 +271,7 @@ async function notice(run) {
   clearLines(); hint(NOTICE.thought, 4); game.halt = false; game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(game.st.used);
   await wait(2.4, run);
 }
-const calm = () => { audio.hushVoice(); Object.assign(game, { halt: false, clasp: false, lampOut: false, focus: 0 }); $('dark').classList.remove('on'); $('note').classList.remove('on'); };
+const calm = () => { audio.hushVoice(); Object.assign(game, { halt: false, clasp: false, meet: 0, lampOut: false, focus: 0 }); $('dark').classList.remove('on'); $('note').classList.remove('on'); };
 
 // 商店街の入口。店の人は、2人に「おかえり」と言う
 async function greet(run) {
@@ -311,7 +326,7 @@ async function finish(id, fled = false) {
   if (game.phase !== 'play') return;
   calm(); game.phase = 'ending'; game.flee = fled; game.chase = false; game.pair = null; game.talking = false;
   const run = ++game.run;
-  pumpWaits(); closeChoices();
+  pumpWaits(); closeChoices(); audio.want([...FAREWELL.map((f) => f.text), ...HOME_VOICES, HOMECOMING[id], ...game.st.leaked.map((f) => RECALL[f]).filter(Boolean)]);
   $('hud').classList.add('off');
   let quote = null;
   try {
@@ -350,11 +365,11 @@ async function finish(id, fled = false) {
 // ───────── 玄関 ─────────
 const HOME_KEY = 'shiriai.home';
 let homeActs = null;
-function homeText(text = '', cls = '') { const el = $('home-text'); el.textContent = text; el.className = cls; el.classList.toggle('on', !!text); }
+function homeText(text = '', cls = '', n) { const el = $('home-text'); if (text) lay(el, text, n, n !== undefined); else el.textContent = ''; el.className = cls; el.classList.toggle('on', !!text); }
 // 押すまで進まない。手を止めて、よく見てもらう場面なので時間制限はない
 async function act(labels, run) {
   let picked = -1;
-  $('home-acts').replaceChildren(...labels.map((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'choice'; b.textContent = t; b.addEventListener('click', () => { picked = i; }); return b; }));
+  $('home-acts').replaceChildren(...labels.map((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'choice'; lay(b, t); b.addEventListener('click', () => { picked = i; }); return b; }));
   homeActs = (i) => { if (i < labels.length) picked = i; };
   try { await until(() => picked >= 0, run); } finally { homeActs = null; $('home-acts').replaceChildren(); }
   audio.tick(); homeText();
@@ -362,7 +377,7 @@ async function act(labels, run) {
 }
 async function hisLine(text, run, far = 0) {
   game.home.talking = true; const sec = audio.speak(text, { far });
-  await typing(text, sec, 0.22, 0.065, (i) => { homeText('「' + text.slice(0, i) + (i === text.length ? '」' : ''), 'say'); if (i % 2 && !sec) audio.blip(false, 0, 0.6); }, run);
+  await typing(text, sec, 0.22, 0.065, (i) => { homeText(text, 'say', i); if (i % 2 && !sec) audio.blip(false, 0, 0.6); }, run);
   game.home.talking = false; await wait(1.5, run);
 }
 async function atHome(id, run) {
@@ -407,7 +422,8 @@ async function atHome(id, run) {
     audio.open(); h.view = 'him'; await slide('door', 1, 1.3); await wait(0.5, run);
     h.bow = 0; h.gazeY = 0; h.face = { smile: 0.45, squint: 0.2, brow: 0.35 }; await wait(0.7, run); // うつむいていて、こちらに気づく
     await hisLine('……ただいま', run);
-    if (game.st.leaked.includes('livesAlone')) await hisLine('一人暮らしって言われるの、毎回ちょっと効くなあ', run);
+    const told = game.st.leaked.filter((f) => RECALL[f] && !(f === 'mother' && id === 'farewell')); // 話したことを、1つだけ
+    if (told.length) await hisLine(RECALL[told[Math.floor(Math.random() * told.length)]], run);
     await hisLine(HOMECOMING[id], run);
     if (await act(['おかえり', '……どちら様ですか'], run)) {
       // 笑顔が抜けて、目を落とす。それから、他人用の笑顔をつくり直す
@@ -447,8 +463,9 @@ function showResult(id, reply) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(seen)); } catch (err) { /* 同上 */ }
   $('end-title').textContent = e.title;
   const body = $('end-lines'); body.innerHTML = '';
-  const lines = ['彼は夫だった。毎日忘れて、毎日「はじめて」一緒に帰っている。', reply ? HOME_LINES[reply] : e.lines[0]];
-  lines.forEach((t, i) => { const p = document.createElement('p'); p.textContent = t; p.style.animationDelay = `${0.6 + i * 1.5}s`; body.appendChild(p); });
+  const unseen = Object.keys(WHAT_IF).filter((k) => !seen.includes(k));
+  const lines = [e.lines[0], ...(reply ? [HOME_LINES[reply]] : []), unseen.length ? WHAT_IF[unseen[Math.floor(Math.random() * unseen.length)]] : ALL_SEEN];
+  lines.forEach((t, i) => { const p = document.createElement('p'); lay(p, t); if (i === lines.length - 1) p.className = 'if'; p.style.animationDelay = `${0.6 + i * 1.5}s`; body.appendChild(p); });
   game.walk.done = true; store.set(WALK_KEY, game.walk); store.set(PLAYS_KEY, store.get(PLAYS_KEY, 0) + 1);
   if (reply) store.set(REPLY_KEY, reply);
   $('retry').hidden = !game.walk.cps.length;
@@ -461,14 +478,13 @@ function showResult(id, reply) {
 }
 
 let hintTimer = 0;
-function hint(text, sec) { const el = $('hint'); el.textContent = text; el.classList.add('on'); hintTimer = game.clock + sec; }
+function hint(text, sec) { const el = $('hint'); lay(el, text); el.classList.add('on'); hintTimer = game.clock + sec; }
 
 function shareText() {
   const e = ENDINGS[game.ending];
   let seen = 1;
   try { seen = JSON.parse(localStorage.getItem(STORE_KEY) || '[]').length || 1; } catch (err) { /* 数えずに続ける */ }
-  const lines = [`4分の心理ホラー『知り合いのふり』\n結末「${e.title}」（${seen}/${Object.keys(ENDINGS).length}）を見た`];
-  lines.push(game.quote ? `「${game.quote}」` : '……誰だっけ。');
+  const lines = [`${POST_LINES[game.ending]}\n\n4分の心理ホラー『知り合いのふり』\n結末「${e.title}」（${seen}/${Object.keys(ENDINGS).length}）`];
   lines.push('※結末は、まだの人に言わないでください\n#知り合いのふり');
   return lines.join('\n');
 }
@@ -643,7 +659,8 @@ function frame(now) {
   // 彼は最後まで感じのいい人なので、表情の違和感はごく弱くとどめる
   const u = game.unease * 0.35, mix = (p, q) => { const o = {}; for (const k of new Set([...Object.keys(p), ...Object.keys(q)])) o[k] = (p[k] || 0) * (1 - u) + (q[k] || 0) * u; return o; };
   const talk = game.talking || game.choice || game.mode === 'face';
-  let face = mix({ smile: talk ? 0.55 : 0.2, squint: talk ? 0.35 : 0.1, brow: talk ? 0.12 : 0 }, { smile: 0.85, wide: 0.75, brow: 0.2, grin: 0.3 });
+  const sunny = game.phase === 'play' && game.s < ZONE_START[1]; // 大通りでは、はっきり感じよく笑う
+  let face = mix(sunny ? { smile: talk ? 1 : 0.55, squint: talk ? 0.6 : 0.3, brow: 0.3 } : { smile: talk ? 0.55 : 0.2, squint: talk ? 0.35 : 0.1, brow: talk ? 0.12 : 0 }, { smile: 0.85, wide: 0.75, brow: 0.2, grin: 0.3 });
   face.noBlink = u > 0.55;
   const brink = game.phase === 'play' && st.attitude >= 78; // 豹変の直前。怒りではなく、笑みが抜ける
   if (brink) face = { smile: 0.08, wide: 0.25, press: 0.3, noBlink: true };
@@ -656,7 +673,7 @@ function frame(now) {
   const show = game.turnPhase ? (game.turnPhase === 'dark' ? 0 : 1) : game.mode === 'face' || game.revealHold > 0 ? 1 : brink && talk ? 0.85 : 0;
   // 顔の見え方。明るい所では普通の人。小道だけ影に沈み、街灯と自販機の前で少し戻る
   const near = (at, w) => Math.exp(-(((game.s - at) / w) ** 2));
-  const lit = game.turnPhase === 'dark' ? 0 : [0.8, 0.1 + 0.5 * near(ZONE_START[1] + 38, 5) + 0.4 * near(ZONE_START[1] + 61, 4), 0.75, 0.5, 0.75][zoneIdx()];
+  const lit = game.turnPhase === 'dark' ? 0 : [1, 0.1 + 0.5 * near(ZONE_START[1] + 38, 5) + 0.4 * near(ZONE_START[1] + 61, 4), 0.75, 0.5, 0.75][zoneIdx()];
   game.faceLit += (lit - game.faceLit) * Math.min(1, dt * 1.2);
   game.reveal += (show - game.reveal) * Math.min(1, dt * (show > game.reveal ? 5 : 1.6));
 
@@ -680,7 +697,7 @@ function frame(now) {
     chase: game.chase, step: game.step, pair: game.pair, glance: game.glance,
     mode: game.mode, talking: game.talking, userYaw: game.userYaw, userPitch: game.userPitch,
     frameTop: portrait() ? 52 : 24, frameBottom: textTop(),
-    face, peer: clamp(peer, 0, 1), snapHead: game.faceDrop > 0 && u > 0.3, unease: u, reveal: game.reveal, faceLit: game.faceLit,
+    face, peer: clamp(peer, 0, 1), snapHead: game.faceDrop > 0 && u > 0.3, unease: u, reveal: game.reveal, faceLit: game.faceLit, sunny, meet: game.meet,
     approach: game.phase === 'ending' && game.ending !== 'turn' && !game.turnPhase,
     syncSteps: sync, lampDim: game.lampDim, focus: game.focus,
   });

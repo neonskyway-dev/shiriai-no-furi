@@ -495,6 +495,7 @@ export async function createWorld(canvas, onProgress) {
   const moon = new THREE.DirectionalLight('#8ea2e8', 0.55); moon.position.set(-40, 80, 30); scene.add(moon);
   const fill = new THREE.PointLight('#ffe6cf', 2.4, 10, 1.5); scene.add(fill);
   // 相手の顔にだけ届く弱い光。顔の凹凸が夜道でも読めるようにする
+  let bright = 2;
   const faceLight = new THREE.PointLight('#ffd9b4', 0.85, 5, 1.8); scene.add(faceLight);
   const lights = [];
   for (let i = 0; i < 6; i++) { const l = new THREE.PointLight('#fff', 0, 18, 1.7); scene.add(l); lights.push(l); }
@@ -655,7 +656,7 @@ export async function createWorld(canvas, onProgress) {
     stranger.head.rotation.y = st.headYaw - stranger.spine.rotation.y;
     stranger.head.rotation.z = -side * st.peer * 0.34 + Math.sin(st.time * 0.7) * 0.03 * (1 - v.unease);
     stranger.head.rotation.x = -st.peer * 0.1 + (v.talking ? Math.sin(st.time * 5.2) * 0.035 * (1 - v.unease) : 0);
-    const shown = Math.max(v.reveal, v.faceLit); stranger.shade.reveal.value = shown; faceLight.intensity = 1.5 * shown;
+    const shown = Math.max(v.reveal, v.faceLit); stranger.shade.reveal.value = shown; bright += ((v.sunny ? 2 : 1) - bright) * Math.min(1, dt * 0.8); faceLight.intensity = 1.5 * shown * bright;
     stranger.face(dt, { ...v.face, talking: v.talking, px: (rel - st.headYaw) * v.gaze, py: clamp((stranger.eyeY - 1.58) / Math.max(0.6, Math.hypot(p.x - sx, p.z - sz)), -0.2, 0.25) });
     faceLight.position.set(p.x + (sx - p.x) * 0.25 + (sz - p.z) * 0.35, 1.95, p.z + (sz - p.z) * 0.25 - (sx - p.x) * 0.35);
 
@@ -701,7 +702,7 @@ export async function createWorld(canvas, onProgress) {
 
     // 顔を見せる間だけ、遠い相手にはゆっくり目が寄る
     const gap = Math.hypot(p.x - sx, p.z - sz);
-    st.zoom += (1 + (leaving ? 0 : v.reveal) * (clamp(gap / 1.9, 1, 1.8) - 1) - 0.14 * v.pairK + (v.focus || 0) * (camera.aspect < 1 ? 3 : 3.4) - st.zoom) * Math.min(1, dt * 2.2);
+    st.zoom += (1 + (leaving ? 0 : v.reveal) * (clamp(gap / 1.9, 1, 1.8) - 1) - 0.14 * v.pairK + (v.meet || 0) * v.look * v.look * (camera.aspect < 1 ? 1.5 : 1.9) + (v.focus || 0) * (camera.aspect < 1 ? 3 : 3.4) - st.zoom) * Math.min(1, dt * 2.2);
     camera.fov = 2 * Math.atan(Math.tan(baseFov() * PI / 360) / st.zoom) * 180 / PI; camera.updateProjectionMatrix();
 
     // 空と霧
