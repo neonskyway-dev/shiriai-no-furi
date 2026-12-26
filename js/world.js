@@ -782,5 +782,5 @@ export async function createWorld(canvas, onProgress) {
   resize();
   // 店の人が後ろになる時は、少し先に立ち直させる（こちらは彼のほうを向いていて見えない）
   const meetClerk = (at) => { if (at == null) { clerk.group.position.z = -124; return; } const z = -90 - (at - ZONE_START[2]); if (clerk.group.position.z > z - 2.5) clerk.group.position.z = z - 5; };
-  return { adapt, warm, stats: () => ({ fps: Math.round(pace.fps), ratio: +ratio.toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls }), updateHome, prepareHome: home.prepare, meetClerk, update, resize, ZONES };
+  return { adapt, warm, stats: () => ({ fps: Math.round(pace.fps), ratio: +ratio.toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls }), updateHome, prepareHome: home.prepare, noticeHome: home.notice, meetClerk, update, resize, ZONES };
 }

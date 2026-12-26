@@ -17,7 +17,8 @@ const PS = {
   who: ['きのうは「どちら様」と 言いました。', 'きょうは、おかえりと 言えますように。'],
   shut: ['きのうは ドアを 押さえました。', 'きょうは、開けられますように。'],
 };
-const CAPS = ['はじめて会った日', '結婚式', '引っ越しの夜', '新婚旅行', 'わすれはじめた日', 'きのう'];
+// 1周目は不気味に、真相を知ると意味が分かる言葉にする。「結婚式」などと書くと、手紙の前に答えが出てしまう
+const CAPS = ['はじめて会った日', 'いちばん いい日', '引っ越しの夜', 'はじめての海', 'わすれたくない日', 'きのう'];
 const MEMOS = ['この人は\nこわくない', '鍵は\n彼も持っている', '名前を聞くと\n少し 泣く', '毎晩 むかえに\n来てくれる', '「だれ?」と\n言わないこと'];
 
 export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hemi, moon }) {
@@ -45,21 +46,23 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 10), new THREE.MeshBasicMaterial({ color: '#fff0cf' })); bulb.position.set(0, H - 0.06, 2.5); g.add(bulb);
 
   // 壁の写真と貼り紙。中身は、写真の読み込みを待って描く
-  const paper = []; let letter = null;
+  const paper = [], shots = []; let letter = null, two = false;
   const pin = (t, w, h, x, y, z, ry, rz) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); m.position.set(x, y, z); m.rotation.set(0, ry, rz); g.add(m); paper.push(m); return m; };
   let ready = null;
-  function prepare(last) {
-    return (ready ??= pinAll()).then(() => write(last));
+  // known: 真相を知っている。写真の隣に、自分が見えている
+  function prepare(last, known) {
+    return (ready ??= pinAll()).then(() => { write(last); notice(known); });
   }
+  function notice(on) { two = !!on; for (const s of shots) s.m.material.map = s.t[+two]; }
   function pinAll() {
     return (async () => {
       const img = new Image(); img.src = 'people/album.jpg';
       await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
-      const photo = CAPS.map((cap, i) => tex(256, 304, (c) => {
+      const photo = CAPS.map((cap, i) => [0, 300].map((row) => tex(256, 304, (c) => {
         c.fillStyle = '#f1ece0'; c.fillRect(0, 0, 256, 304);
-        if (img.naturalWidth) c.drawImage(img, i * 300, 0, 300, 300, 14, 14, 228, 228);
+        if (img.naturalWidth) c.drawImage(img, i * 300, row, 300, 300, 14, 14, 228, 228);
         c.fillStyle = '#2b2a33'; pen(c, cap, 128, 284, 36, { align: 'center', seed: i + 2, weight: 1.05 });
-      }));
+      })));
       const memo = MEMOS.map((t, k) => tex(256, 200, (c) => {
         c.fillStyle = '#e8d27c'; c.fillRect(0, 0, 256, 200); c.fillStyle = '#2b2a33'; 
         t.split('\n').forEach((l, i, a) => pen(c, l, 128, 112 + (i - (a.length - 1) / 2) * 54, 46, { align: 'center', seed: k * 3 + i + 11, weight: 1.15 }));
@@ -67,9 +70,9 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
       let n = 0; const rot = () => Math.sin(++n * 7.3) * 0.09;
       const end = LEN - 0.012;
       // 正面。まん中の貼り紙を、写真が囲む
-      for (const [x, y, k] of [[-0.72, 0.62, 2], [0.7, 0.6, 1], [-0.24, 0.55, 5], [0.24, 0.58, 3], [-0.74, 2.22, 3], [0.74, 2.2, 5], [-0.76, 1.66, 4], [0.77, 1.7, 0], [-0.74, 1.14, 5], [0.75, 1.16, 2], [-0.26, 2.2, 0], [0.24, 2.23, 2], [-0.42, 1.74, 1], [0.43, 1.72, 3], [-0.41, 1.2, 0], [0.42, 1.18, 4], [0, 1.05, 5]]) pin(photo[k], 0.44, 0.522, x, y, end - n * 0.0006, PI, rot() * 1.4);
+      for (const [x, y, k] of [[-0.72, 0.62, 2], [0.7, 0.6, 1], [-0.24, 0.55, 5], [0.24, 0.58, 3], [-0.74, 2.22, 3], [0.74, 2.2, 5], [-0.76, 1.66, 4], [0.77, 1.7, 0], [-0.74, 1.14, 5], [0.75, 1.16, 2], [-0.26, 2.2, 0], [0.24, 2.23, 2], [-0.42, 1.74, 1], [0.43, 1.72, 3], [-0.41, 1.2, 0], [0.42, 1.18, 4], [0, 1.05, 5]]) shots.push({ t: photo[k], m: pin(photo[k][0], 0.44, 0.522, x, y, end - n * 0.0006, PI, rot() * 1.4) });
       [[-0.3, 1.98, 0], [0.26, 1.95, 1], [-0.27, 0.92, 2], [0.29, 0.9, 3]].forEach(([x, y, k]) => pin(memo[k], 0.2, 0.156, x, y, end - 0.012 - n * 0.0006, PI, rot()));
-      for (const side of [-1, 1]) for (let i = 0; i < 9; i++) pin(i % 4 === 3 ? memo[(i + (side > 0 ? 2 : 0)) % 5] : photo[(i * 2 + (side > 0 ? 1 : 0) + (i > 4 ? 1 : 0)) % 6], i % 4 === 3 ? 0.2 : 0.34, i % 4 === 3 ? 0.156 : 0.404, side * (W / 2 - 0.012), [2, 1.5, 1.02][i % 3] + rot() * 0.5, 4.1 - Math.floor(i / 3) * 0.5 - rot(), -side * PI / 2, rot());
+      for (const side of [-1, 1]) for (let i = 0; i < 9; i++) { const t = i % 4 === 3 ? memo[(i + (side > 0 ? 2 : 0)) % 5] : photo[(i * 2 + (side > 0 ? 1 : 0) + (i > 4 ? 1 : 0)) % 6], m = pin(t[0] || t, i % 4 === 3 ? 0.2 : 0.34, i % 4 === 3 ? 0.156 : 0.404, side * (W / 2 - 0.012), [2, 1.5, 1.02][i % 3] + rot() * 0.5, 4.1 - Math.floor(i / 3) * 0.5 - rot(), -side * PI / 2, rot()); if (t[0]) shots.push({ t, m }); }
     })();
   }
   function write(last) {
@@ -118,5 +121,5 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
   // 街へ戻る前に、共用の明かりと人物を元に戻す
   const FILL = fill.intensity, MOON = moon.intensity;
   function leave() { if (!g.visible) return; g.visible = false; stranger.group.visible = true; fill.intensity = FILL; moon.intensity = MOON; stranger.head.rotation.set(0, 0, 0); }
-  return { prepare, update, leave, show: (on) => { g.visible = on; } };
+  return { prepare, notice, update, leave, show: (on) => { g.visible = on; } };
 }

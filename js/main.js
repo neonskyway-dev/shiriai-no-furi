@@ -384,12 +384,12 @@ async function atHome(id, run) {
   const h = game.home = { cut: true, view: 'dark', light: 0, door: 0, lock: 1, himX: 0, himTurn: 0, himWalk: 0, close: 0, still: false, bow: 0.12, gazeY: -0.2, sigh: 0, tremble: 0, step: 0, talking: false, face: { smile: 0.1, brow: 0.35 } };
   const slide = async (key, to, sec) => { const from = h[key], t0 = game.clock; await until(() => { const k = clamp((game.clock - t0) / sec, 0, 1); h[key] = from + (to - from) * k; return k >= 1; }, run); };
   const again = store.get(HOME_KEY, false);
-  world.prepareHome(store.get(REPLY_KEY, null));
+  world.prepareHome(store.get(REPLY_KEY, null), store.get(HOME_KEY, false));
   $('home').classList.add('on');
   game.phase = 'home'; audio.hush(90);
   for (const t of ENDINGS[id].pre) { homeText(t, 'mid'); await wait(2.6, run); }
   homeText(); audio.thump(); await wait(0.7, run); audio.lock();
-  await world.prepareHome(store.get(REPLY_KEY, null));
+  await world.prepareHome(store.get(REPLY_KEY, null), store.get(HOME_KEY, false));
   $('fade').classList.remove('on');
   await wait(1.6, run);
   let skip = false;
@@ -411,6 +411,10 @@ async function atHome(id, run) {
   h.view = 'letter'; await wait(4.8, run);
   fumbling = false; // 音がやむ。読み終わるのを待っていたように
   homeText('……自分の、字だ。'); await wait(2.6, run); homeText();
+  if (!again) { // 同じ写真なのに、さっきは見えていなかった人がいる
+    world.noticeHome(true); h.view = 'dark'; await wait(1.5, run);
+    homeText('……写真の隣に、自分がいる。'); await wait(3, run); homeText();
+  }
   h.view = 'door'; await wait(1.5, run);
   audio.unlock(); await slide('lock', 0, 0.35);
   homeText('外から、鍵が開いた。');
