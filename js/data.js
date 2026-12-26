@@ -1,6 +1,7 @@
 // 『知り合いのふり』 データ定義
 // 相手の台詞はすべて { text, uses } を持つ。uses に書いた事実が
 // すべて leaked（プレイヤーが漏らした事実）に入っている時だけ発話できる。
+// 具体的な情報を漏らされる前に言えるのは、STARE の homeDirection だけ。
 
 export const FACTS = {
   name:          { label: '名字（佐伯）',            keywords: /佐伯/ },
@@ -349,6 +350,11 @@ export const REMINDER = {
   again: { welcome: 'きのうは、おかえりと言えた。', who: 'きょうは、「おかえり」と言う。', shut: 'きょうは、ドアを開ける。' },
   line: '……通知? 見なくて、大丈夫?',
 };
+
+// 小道に入ってすぐ、音も足も止まり、彼が知らないはずの家の場所を口にする。
+// except に書いた事実だけは、漏らされていなくても言う。uses の決まりの例外はここだけにする
+export const STARE = { before: 'a2', hold: 3, after: 1, except: ['homeDirection'],
+  variants: [{ uses: ['name'], text: '……佐伯さんって、公園の手前だよね' }, { uses: [], text: '公園の手前だよね、家' }], back: 'ごめん、行こうか' };
 
 // 小道の途中で、街灯が消える。初回は怖く、真相を知ると、体だけが彼を覚えていたと分かる
 export const BLACKOUT = { before: 'a3', at: 0.6, dark: '街灯が、消えた。', text: '……大丈夫。ここにいるよ', again: '……大丈夫。ここにいるよ。いつも', thought: '気づくと、彼の袖をつかんでいた。……自分から?' };

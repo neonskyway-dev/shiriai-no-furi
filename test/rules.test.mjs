@@ -1,6 +1,6 @@
 // 内部フラグ規則の検証: node test/rules.test.mjs
 import assert from 'node:assert/strict';
-import { FACTS, NODES, FAREWELL, ENDINGS, ZONES, DEFLECT_WARN, NUDGES, CHASE_LINES, PASSERBY, COVER, COVER_NAMED, HOLD, GREET, FORK, RUN_RULES } from '../js/data.js';
+import { FACTS, NODES, FAREWELL, ENDINGS, ZONES, DEFLECT_WARN, NUDGES, CHASE_LINES, PASSERBY, COVER, COVER_NAMED, HOLD, GREET, STARE, FORK, RUN_RULES } from '../js/data.js';
 import { createState, pickVariant, applyChoice, pickFarewell, tick, currentNode, hesitate, tryRun, tooClose, atFork, applyFork } from '../js/logic.js';
 
 // 1) 静的検査: 事実に触れる台詞には必ず uses タグが付いている
@@ -25,6 +25,8 @@ function pushReply(where, r) {
   }
 }
 for (const f of FAREWELL) strangerLines.push({ where: 'farewell', ...f });
+for (const v of STARE.variants) strangerLines.push({ where: 'stare', ...v, except: STARE.except });
+strangerLines.push({ where: 'stare', text: STARE.back, uses: [] });
 for (const t of DEFLECT_WARN) strangerLines.push({ where: 'warn', text: t, uses: [] });
 for (const [id, e] of Object.entries(ENDINGS)) for (const t of e.lines) strangerLines.push({ where: id, text: t, uses: [] });
 
@@ -37,10 +39,11 @@ for (const l of strangerLines) {
     continue;
   }
   for (const [id, f] of Object.entries(FACTS)) {
-    if (f.keywords.test(l.text)) assert.ok(l.uses.includes(id), `${l.where}: 「${l.text}」に uses:${id} がない`);
+    if (f.keywords.test(l.text)) assert.ok(l.uses.includes(id) || l.except?.includes(id), `${l.where}: 「${l.text}」に uses:${id} がない`);
   }
 }
 assert.equal(cold, 1, '例外台詞は1つだけ');
+assert.deepEqual(STARE.except, ['homeDirection'], '漏らされていない具体情報は、家の場所だけ'); assert.equal(STARE.variants.at(-1).uses.length, 0);
 
 // 2) 動的検査: ランダムに遊び、発話時点で uses ⊆ leaked を確認
 function play(pick, secPerNode = 15, fork = Math.random() < 0.5 ? 0 : 1) {

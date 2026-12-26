@@ -656,7 +656,7 @@ export async function createWorld(canvas, onProgress) {
     stranger.head.rotation.y = st.headYaw - stranger.spine.rotation.y;
     stranger.head.rotation.z = -side * st.peer * 0.34 + Math.sin(st.time * 0.7) * 0.03 * (1 - v.unease);
     stranger.head.rotation.x = -st.peer * 0.1 + (v.talking ? Math.sin(st.time * 5.2) * 0.035 * (1 - v.unease) : 0);
-    const shown = Math.max(v.reveal, v.faceLit); stranger.shade.reveal.value = shown; bright += ((v.sunny ? 2 : 1) - bright) * Math.min(1, dt * 0.8); faceLight.intensity = 1.5 * shown * bright;
+    const shown = Math.max(v.reveal, v.faceLit); stranger.shade.reveal.value = shown; bright += ((v.sunny ? 2 : v.stare ? 2.1 : 1) - bright) * Math.min(1, dt * (v.stare ? 2.5 : 0.8)); faceLight.intensity = 1.5 * shown * bright;
     stranger.face(dt, { ...v.face, talking: v.talking, px: (rel - st.headYaw) * v.gaze, py: clamp((stranger.eyeY - 1.58) / Math.max(0.6, Math.hypot(p.x - sx, p.z - sz)), -0.2, 0.25) });
     faceLight.position.set(p.x + (sx - p.x) * 0.25 + (sz - p.z) * 0.35, 1.95, p.z + (sz - p.z) * 0.25 - (sx - p.x) * 0.35);
 

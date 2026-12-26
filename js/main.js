@@ -1,5 +1,5 @@
 // 進行と画面。判定は logic.js、描画は world.js に任せる。
-import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, HOMECOMING, RECALL, WHAT_IF, ALL_SEEN, POST_LINES, NODES, FAREWELL, HOLD, NUDGES, DEFLECT_WARN, CHASE_LINES, COVER, COVER_NAMED, COACH, REMINDER, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
+import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, HOMECOMING, RECALL, WHAT_IF, ALL_SEEN, POST_LINES, NODES, FAREWELL, HOLD, NUDGES, DEFLECT_WARN, CHASE_LINES, COVER, COVER_NAMED, COACH, REMINDER, STARE, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
 import { createState, pickVariant, applyChoice, pickFarewell, tick, tryRun, tooClose, hesitate, chaseLine, atFork, applyFork, currentNode, canRun } from './logic.js';
 import { createWorld, PATH_LENGTH, ZONE_START, zoneAt, setRoute } from './world.js';
 import { createAudio } from './audio.js';
@@ -43,14 +43,14 @@ function pumpWaits() {
 }
 
 // ───────── 字幕と選択肢 ─────────
-async function say(text, run, who = '') {
+async function say(text, run, who = '', quiet = false) {
   const el = $('line');
   $('who').textContent = who;
   $('reply').textContent = '';
   el.textContent = ''; el.classList.add('on');
   game.talking = true;
   const near = 1 - game.shownDist / 100, sec = audio.speak(text, who ? { pan: -0.4, vol: 0.8 } : { pan: game.pan, vol: 0.6 + near * 0.4 });
-  await typing(text, sec, 0.2, 0.055, (i) => { lay(el, text, i, true); if (i % 2 && !sec) voice(who); }, run);
+  await typing(text, sec, quiet ? 0.28 : 0.2, quiet ? 0.09 : 0.055, (i) => { lay(el, text, i, true); if (i % 2 && !sec) quiet ? audio.blip(true, game.pan, 0.15) : voice(who); }, run);
   game.talking = false;
   await wait(0.45, run);
 }
@@ -140,6 +140,7 @@ async function conversation(run) {
       const node = currentNode(st);
       if (!node) return;
       if (node.id === REMINDER.before && !st.seenNote) { st.seenNote = true; await reminder(run); }
+      if (node.id === STARE.before && !st.seenStare) { st.seenStare = true; await stare(run); }
       if (node.id === BLACKOUT.before && !st.seenDark) { st.seenDark = true; await blackout(run); }
       if (node.id === NOTICE.before && !st.seenNotice) { st.seenNotice = true; await notice(run); }
       const at = ZONE_START[node.zone] + node.at * ZONES[node.zone].length;
@@ -238,6 +239,22 @@ async function reminder(run) {
   clearLines(); game.lookTarget = 0;
 }
 
+// 音も足も止まる。笑顔の消えた顔で黙って見て、知らないはずのことを言い、何もなかったように笑う
+async function stare(run) {
+  clearLines(); hintTimer = 0; $('hint').classList.remove('on'); $('hint').textContent = ''; $('coach').textContent = ''; game.zoneUntil = 0; $('run').hidden = true;
+  game.meet = innerWidth < innerHeight ? 2.3 : 1.6;     // 目が見えるところまで、ゆっくり寄る
+  audio.still(true); game.stare = 'hold'; game.stareFace = false; game.halt = true; game.lookTarget = 1; game.gaze = 1; game.surge = 0; game.faceDrop = 0;
+  await wait(1.1, run);                          // 立ち止まって、向き合う
+  game.stareFace = true; await wait(STARE.hold, run);
+  await say(STARE.variants.find((v) => v.uses.every((f) => game.st.leaked.includes(f))).text, run, '', true);
+  await wait(STARE.after - 0.45, run);           // say の終わりの間と合わせて1秒
+  game.stare = 'smile'; game.halt = false; game.meet = 0.5; audio.still(false);
+  await say(STARE.back, run);
+  await wait(0.9, run);
+  clearLines(); game.stare = ''; game.meet = 0; game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(game.st.used);
+  await wait(1.2, run);
+}
+
 // 小道で、明かりが消える。戻った時には、彼がすぐ隣にいる。つかんでいるのは、自分の手
 async function blackout(run) {
   await until(() => game.s >= at(1, BLACKOUT.at), run);
@@ -273,7 +290,7 @@ async function notice(run) {
   clearLines(); hint(NOTICE.thought, 4); game.halt = false; game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(game.st.used);
   await wait(2.4, run);
 }
-const calm = () => { audio.hushVoice(); Object.assign(game, { halt: false, clasp: false, meet: 0, lampOut: false, focus: 0 }); $('dark').classList.remove('on'); $('note').classList.remove('on'); };
+const calm = () => { audio.hushVoice(); audio.still(false); Object.assign(game, { stare: '', halt: false, clasp: false, meet: 0, lampOut: false, focus: 0 }); $('dark').classList.remove('on'); $('note').classList.remove('on'); };
 
 // 商店街の入口。店の人は、2人に「おかえり」と言う
 async function greet(run) {
@@ -536,7 +553,7 @@ function updateHud() {
     game.zoneUntil = game.clock + 4;
   }
   $('zone').classList.toggle('on', game.clock < game.zoneUntil);
-  $('run').hidden = !canRun(game.st, z) || !!game.halt;
+  $('run').hidden = !canRun(game.st, z) || !!game.halt || !!game.stare;
   if (showCue) { const near = tooClose(game.st, runZone()); $('run').classList.toggle('near', near); $('run-label').textContent = near ? '走っても、追いつかれる' : RUN_LABEL; }
   if (showDist) { const d = Math.round(game.shownDist); $('dist-num').textContent = d; $('dist-fill').style.transform = `scaleX(${d / 100})`; }
   if (game.choice) $('timer-fill').style.transform = `scaleX(${clamp((game.choice.deadline - game.clock) / game.choice.limit, 0, 1)})`;
@@ -610,7 +627,7 @@ function frame(now) {
     if (game.s >= PATH_LENGTH - 3 || atCorner() || game.halt) target = 0;
     const end = game.halt ? null : tick(st, dt);
     if (end) finish(end);
-    if (runKey && canRun(st, zoneIdx()) && !game.halt && !game.chase && game.phase === 'play') {
+    if (runKey && canRun(st, zoneIdx()) && !game.halt && !game.stare && !game.chase && game.phase === 'play') {
       game.runHold += dt;
       if (game.runHold >= 1.1) { runKey = false; game.runHold = 0; const res = tryRun(st, runZone()); if (res === 'chase') chase(); else finish(res, res !== 'turn'); }
     } else game.runHold = Math.max(0, game.runHold - dt * 2);
@@ -618,7 +635,7 @@ function frame(now) {
     game.s = START_S;
   }
   if (game.flee) target = 3.4;
-  game.speed += (target - game.speed) * Math.min(1, dt * 3);
+  game.speed += (target - game.speed) * Math.min(1, dt * (game.stare === 'hold' ? 12 : 3));
   if (game.phase === 'play' || game.flee) game.s = Math.min(atCorner() || (!st.route && !game.flee && game.s < FORK.stopAt) ? FORK.stopAt : PATH_LENGTH - 3, game.s + game.speed * dt);
   pumpWaits();
 
@@ -645,14 +662,15 @@ function frame(now) {
   const closeness = game.chase ? 0.93 : 1 - game.shownDist / 100, playing = game.phase === 'play' || game.phase === 'ending';
   const pb = game.bob; game.bob += dt * cadence(game.speed);
   const moving = game.speed > 0.3;
-  if (Math.floor(pb / Math.PI) !== Math.floor(game.bob / Math.PI) && moving) audio.step(game.speed > 2 ? 0.16 : 0.1, -0.1, false);
+  if (Math.floor(pb / Math.PI) !== Math.floor(game.bob / Math.PI) && moving && game.stare !== 'hold') audio.step(game.speed > 2 ? 0.16 : 0.1, -0.1, false);
   const ps = game.strPhase; game.strPhase = sync ? game.bob - 0.35 : game.strPhase + dt * cadence(game.speed) * 0.94;
   // 距離の表示はないので、大きさ・こもり具合・左右の位置だけで近さが分かるようにする
   const hisStep = () => audio.step(0.025 + closeness * closeness * 0.4, game.pan, true, 1 - closeness);
-  if (Math.floor(ps / Math.PI) !== Math.floor(game.strPhase / Math.PI) && moving && game.mode === 'walk' && playing && !game.chase) hisStep();
+  if (Math.floor(ps / Math.PI) !== Math.floor(game.strPhase / Math.PI) && moving && game.mode === 'walk' && playing && !game.chase && game.stare !== 'hold') hisStep();
   // こちらが止まっても、相手の足音は一歩多い
   if (game.wasMoving && !moving && playing && (game.unease > 0.15 || st.chases)) game.extraStep = 0.42;
   game.wasMoving = moving;
+  if (game.stare === 'hold') game.extraStep = 0; // この間は、一歩多い足音も鳴らさない
   if (game.extraStep > 0 && (game.extraStep -= dt) <= 0) hisStep();
   // 機嫌が悪くなると、ときどき歩調が乱れる
   if (playing && moving && game.unease > 0.4 && (game.stutter -= dt) <= 0) { game.stutter = 5 + Math.random() * 6; game.extraStep = 0.16; }
@@ -674,9 +692,12 @@ function frame(now) {
   if (game.turnPhase === 'smile') face = { smile: 0.7, squint: 0.1, brow: 0.1, noBlink: true };
   else if (game.turnPhase) face = { smile: 0, wide: 0.15, noBlink: true, snap: true };
 
+  if (game.stare === 'hold') face = game.stareFace ? { smile: 0, wide: 0.22, noBlink: true, snap: true } : { ...face, noBlink: true };
+  else if (game.stare) face = { smile: 0.75, squint: 0.4, brow: 0.2, snap: true };
+
   // 拒んだ瞬間・笑顔が消える直前・別れ際は、寄ってはっきり見せる。
   game.revealHold = Math.max(0, game.revealHold - dt);
-  const show = game.turnPhase ? (game.turnPhase === 'dark' ? 0 : 1) : game.mode === 'face' || game.revealHold > 0 ? 1 : brink && talk ? 0.85 : 0;
+  const show = game.turnPhase ? (game.turnPhase === 'dark' ? 0 : 1) : game.mode === 'face' || game.stare || game.revealHold > 0 ? 1 : brink && talk ? 0.85 : 0;
   // 顔の見え方。明るい所では普通の人。小道だけ影に沈み、街灯と自販機の前で少し戻る
   const near = (at, w) => Math.exp(-(((game.s - at) / w) ** 2));
   const lit = game.turnPhase === 'dark' ? 0 : [1, 0.1 + 0.5 * near(ZONE_START[1] + 38, 5) + 0.4 * near(ZONE_START[1] + 61, 4), 0.75, 0.5, 0.75][zoneIdx()];
@@ -684,7 +705,7 @@ function frame(now) {
   game.reveal += (show - game.reveal) * Math.min(1, dt * (show > game.reveal ? 5 : 1.6));
 
   // 普通の人は、歩きながら前と相手を交互に見る。違和感が育つほど、こちらから目を離さなくなる。
-  const glance = game.mode === 'walk' && !game.talking && Math.sin(game.clock * 0.9) < -0.1 ? 0.45 : 1;
+  const glance = game.mode === 'walk' && !game.talking && !game.stare && Math.sin(game.clock * 0.9) < -0.1 ? 0.45 : 1;
   const gaze = game.gaze * (glance + (1 - glance) * u);
 
   // のぞき込み。近いほど、そして返事を迷うほど、顔が横から入ってくる。
@@ -701,9 +722,9 @@ function frame(now) {
   game.view = world.update(dt, {
     s: game.s, speed: game.speed, distance: game.shownDist, pairK: game.pairK, look: game.look, gaze,
     chase: game.chase, step: game.step, pair: game.pair, glance: game.glance,
-    mode: game.mode, talking: game.talking, userYaw: game.userYaw, userPitch: game.userPitch,
+    mode: game.stare === 'hold' ? 'face' : game.mode, talking: game.talking, userYaw: game.userYaw, userPitch: game.userPitch,
     frameTop: portrait() ? 52 : 24, frameBottom: textTop(),
-    face, peer: clamp(peer, 0, 1), snapHead: game.faceDrop > 0 && u > 0.3, unease: u, reveal: game.reveal, faceLit: game.faceLit, sunny, meet: game.meet,
+    face, peer: clamp(peer, 0, 1), snapHead: game.faceDrop > 0 && u > 0.3, unease: u, reveal: game.reveal, faceLit: game.faceLit, sunny, stare: !!game.stare, meet: game.meet,
     approach: game.phase === 'ending' && game.ending !== 'turn' && !game.turnPhase,
     syncSteps: sync, lampDim: game.lampDim, focus: game.focus,
   });

@@ -7,7 +7,7 @@ const WET = [0.06, 0.42, 0.14, 0.3, 0.12];
 
 export function createAudio() {
   let ctx = null, master, bed, city, road, drone, ring, buzz, wet, noiseBuf, muted = false;
-  let hushUntil = 0, beatT = 0, chirpT = 2, chirpN = 0, clock = 0, tickT = 0, foot = 0, vowel = 0, speaking = null;
+  let hushUntil = 0, beatT = 0, chirpT = 2, chirpN = 0, clock = 0, tickT = 0, foot = 0, vowel = 0, speaking = null, silent = false;
   const raw = {}, buf = {};
   const load = (n) => { raw[n] = fetch(`sound/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); if (ctx) decode(n); }; // なくても合成音で鳴らす
   const decode = (n) => { const p = raw[n]; p.then((a) => a && ctx.decodeAudioData(a, (b) => {
@@ -145,6 +145,14 @@ export function createAudio() {
       bed.gain.cancelScheduledValues(t); bed.gain.setTargetAtTime(0.02, t, 0.07);
       ring.gain.cancelScheduledValues(t); ring.gain.setTargetAtTime(0.006, t, 0.3);
     },
+    // 街の音も耳鳴りも心音も、ぜんぶ消す。戻す時は、何もなかったようにすぐ戻る
+    still(on) {
+      if (silent === on) return;
+      silent = on; hushUntil = 0;
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      for (const [g, v] of [[bed, on ? 0 : 1], [ring, 0]]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, on ? 0.04 : 0.3); }
+    },
     unhush() { hushUntil = Math.min(hushUntil, clock); },
     // 毎フレーム呼ぶ。near(0..1) は相手の近さ。room は暗い玄関（時計の音だけが聞こえる）
     frame(dt, { crowd, attitude, near, zone, lamp = 0, room = false }) {
@@ -155,12 +163,13 @@ export function createAudio() {
         hushUntil = 0;
         bed.gain.setTargetAtTime(1, t, 1.4); ring.gain.setTargetAtTime(0, t, 0.8);
       }
+      if (silent) lamp = attitude = near = 0;
       const open = zone < 0 ? 0 : 1;
       city.gain.setTargetAtTime(0.01 + crowd * 0.07, t, 1.2);
       road.gain.setTargetAtTime(open * [0.4, 0.07, 0.1, 0.05, 0.22][Math.max(0, zone)], t, 1.5);
       wet.gain.setTargetAtTime(room ? 0.16 : WET[Math.max(0, zone)], t, 0.6);
       buzz.gain.setTargetAtTime(lamp * 0.1 * (Math.sin(clock * 31) > 0.86 ? 0.3 : 1), t, 0.03);
-      drone.gain.setTargetAtTime(Math.max(0, attitude - 35) / 65 * 0.1, t, 0.8);
+      drone.gain.setTargetAtTime(Math.max(0, attitude - 35) / 65 * 0.1, t, silent ? 0.05 : 0.8);
       if (room && (tickT -= dt) <= 0) { tickT += 1; if (tickT < 0) tickT = 1; burst(3400, 0.018, 0.035, -0.4); burst(1300, 0.03, 0.02, -0.4); }
       // 心音
       if (near > 0.05) {
