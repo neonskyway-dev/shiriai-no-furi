@@ -1,6 +1,6 @@
 // 帰り着いた玄関。街から離れた所に置いた小部屋で、最後の場面だけに使う。
 import * as THREE from '../lib/three.module.min.js';
-import { pen, scribble } from './pen.js';
+import { pen } from './pen.js';
 
 const PI = Math.PI, OX = 400, OZ = 400, W = 1.9, LEN = 4.4, H = 2.5;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -58,11 +58,11 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
       const photo = CAPS.map((cap, i) => tex(256, 304, (c) => {
         c.fillStyle = '#f1ece0'; c.fillRect(0, 0, 256, 304);
         if (img.naturalWidth) c.drawImage(img, i * 300, 0, 300, 300, 14, 14, 228, 228);
-        c.fillStyle = '#2b2a33'; pen(c, cap, 128, 284, 36, { align: 'center', seed: i + 2, weight: 1.05, messy: 0.8 });
+        c.fillStyle = '#2b2a33'; pen(c, cap, 128, 284, 36, { align: 'center', seed: i + 2, weight: 1.05 });
       }));
       const memo = MEMOS.map((t, k) => tex(256, 200, (c) => {
         c.fillStyle = '#e8d27c'; c.fillRect(0, 0, 256, 200); c.fillStyle = '#2b2a33'; 
-        t.split('\n').forEach((l, i, a) => pen(c, l, 128, 112 + (i - (a.length - 1) / 2) * 54, 46, { align: 'center', seed: k * 3 + i + 11, weight: 1.15, messy: 0.8 }));
+        t.split('\n').forEach((l, i, a) => pen(c, l, 128, 112 + (i - (a.length - 1) / 2) * 54, 46, { align: 'center', seed: k * 3 + i + 11, weight: 1.15 }));
       }));
       let n = 0; const rot = () => Math.sin(++n * 7.3) * 0.09;
       const end = LEN - 0.012;
@@ -78,12 +78,10 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
     letter = pin(tex(1280, h * 2, (c) => {
       c.scale(2, 2);
       c.fillStyle = '#f7f3e8'; c.fillRect(0, 0, 640, h); c.strokeStyle = 'rgba(80,110,150,.22)'; for (let y = 116; y < h - 20; y += gap) { c.beginPath(); c.moveTo(36, y); c.lineTo(604, y); c.stroke(); }
-      c.fillStyle = '#15141c'; LETTER.forEach((l, i) => l && pen(c, l, 46 + [0, 4, 0, -4, 6, 0, 92][i], 108 + i * gap, i === 1 ? 80 : 56, { seed: i + 3, weight: i === 1 ? 1.15 : 1.05 }));
-      c.lineCap = 'round'; c.strokeStyle = c.fillStyle; // 「夫です」の下に、手で引いた線を2本
-      for (const [x0, x1, d, k] of [[52, 440, 0, 3.4], [96, 418, 9, 2.4]]) { c.lineWidth = k; c.beginPath(); c.moveTo(x0, 125 + gap + d); c.bezierCurveTo(x0 + 120, 113 + gap + d, x0 + 230, 124 + gap + d, x1, 112 + gap + d); c.stroke(); }
-      scribble(c, 50, 70 + 6 * gap, 70, 36, 2); // 書き損じ
-      pen(c, '― わたしより', 594, 108 + 7.4 * gap, 48, { align: 'right', seed: 21, weight: 1.05 });
-      c.fillStyle = '#1f3a80'; add.forEach((l, i) => pen(c, l, 48, 106 + (8.45 + i * 0.8) * gap, 44, { seed: i + 31, weight: 1.1 }));
+      c.fillStyle = '#15141c'; LETTER.forEach((l, i) => l && pen(c, l, 46 + [0, 0, 0, 1, 0, 2, 0][i], 108 + i * gap, i === 1 ? 76 : 51, { seed: i + 3, weight: i === 1 ? 1.05 : 0.95 }));
+      c.lineCap = 'round'; c.strokeStyle = c.fillStyle; c.lineWidth = 2.4; c.beginPath(); c.moveTo(50, 122 + gap); c.bezierCurveTo(180, 118 + gap, 320, 123 + gap, 470, 119 + gap); c.stroke(); // 「夫です」の下に、手で引いた線
+      pen(c, '― わたしより', 594, 108 + 7.4 * gap, 45, { align: 'right', seed: 21, weight: 0.95 });
+      c.fillStyle = '#1f3a80'; add.forEach((l, i) => pen(c, l, 48, 106 + (8.45 + i * 0.8) * gap, 41, { seed: i + 31, weight: 0.9 }));
     }), 0.36, 0.36 * h / 640, 0, 1.54, LEN - 0.042, PI, 0.012);
   }
 

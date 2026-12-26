@@ -23,7 +23,7 @@ for c in chars:
                 cur = a[2]
         L = [0]
         for a, b in zip(pts, pts[1:]): L.append(L[-1] + math.dist(a, b))
-        n = max(4, min(18, round(L[-1] / 7) + 1)); q = []; j = 0
+        n = max(4, min(34, round(L[-1] / 4) + 1)); q = []; j = 0
         for i in range(n):
             s = L[-1] * i / (n - 1)
             while j < len(L) - 2 and L[j + 1] < s: j += 1
