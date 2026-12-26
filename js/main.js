@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const STORE_KEY = 'shiriai.endings';
 const WALK_KEY = 'shiriai.walk.2', PLAYS_KEY = 'shiriai.plays', REPLY_KEY = 'shiriai.reply';
-const START_S = 40; // 約4分で終わるよう、大通りの途中から始める
+const START_S = 40; // 約5分で終わるよう、大通りの途中から始める
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存なしで続ける */ } } };
 
 const audio = createAudio();
@@ -24,6 +24,8 @@ const game = {
 };
 const CANCEL = Symbol('cancel');
 const zoneIdx = () => { const z = zoneAt(game.s); return z === 3 && game.st.route === 'detour' ? 4 : z; };
+// 小道へ入ってすぐなら、走る先はまだ大通り。返事がゆっくりな人も「駅前に戻る」に届く
+const runZone = () => (zoneIdx() === 1 && !game.st.first && game.s < ZONE_START[1] + 16 ? 0 : zoneIdx());
 
 // ───────── 時間待ち（ゲーム内時間で進む） ─────────
 function wait(sec, run) {
@@ -162,12 +164,12 @@ async function conversation(run) {
       snapshot();
       lay($('reply'), r.playerText);
       game.lookTarget = 1;
-      await wait(1.5, run);
-      if (r.passed) { await passBy(run); } else if (r.covered) { await cover(r.covered, run); } else if (r.reply && r.reply.text) { await say(r.reply.text, run); await wait(1.5, run); }
+      await wait(1.05, run);
+      if (r.passed) { await passBy(run); } else if (r.covered) { await cover(r.covered, run); } else if (r.reply && r.reply.text) { await say(r.reply.text, run); await wait(1.15, run); }
       if (r.ending) return finish(r.ending);
       clearLines();
       game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(st.used);
-      await wait(1.2, run);
+      await wait(0.8, run);
     }
   } catch (e) { if (e !== CANCEL) throw e; }
 }
@@ -488,7 +490,7 @@ function shareText() {
   const e = ENDINGS[game.ending];
   let seen = 1;
   try { seen = JSON.parse(localStorage.getItem(STORE_KEY) || '[]').length || 1; } catch (err) { /* 数えずに続ける */ }
-  const lines = [`${POST_LINES[game.ending]}\n\n4分の心理ホラー『知り合いのふり』\n結末「${e.title}」（${seen}/${Object.keys(ENDINGS).length}）`];
+  const lines = [`${POST_LINES[game.ending]}\n\n5分の心理ホラー『知り合いのふり』\n結末「${e.title}」（${seen}/${Object.keys(ENDINGS).length}）`];
   lines.push('※結末は、まだの人に言わないでください\n#知り合いのふり');
   return lines.join('\n');
 }
@@ -535,7 +537,7 @@ function updateHud() {
   }
   $('zone').classList.toggle('on', game.clock < game.zoneUntil);
   $('run').hidden = !canRun(game.st, z) || !!game.halt;
-  if (showCue) { const near = tooClose(game.st, z); $('run').classList.toggle('near', near); $('run-label').textContent = near ? '走っても、追いつかれる' : RUN_LABEL; }
+  if (showCue) { const near = tooClose(game.st, runZone()); $('run').classList.toggle('near', near); $('run-label').textContent = near ? '走っても、追いつかれる' : RUN_LABEL; }
   if (showDist) { const d = Math.round(game.shownDist); $('dist-num').textContent = d; $('dist-fill').style.transform = `scaleX(${d / 100})`; }
   if (game.choice) $('timer-fill').style.transform = `scaleX(${clamp((game.choice.deadline - game.clock) / game.choice.limit, 0, 1)})`;
   $('run-fill').style.transform = `scaleX(${clamp(game.runHold / 1.1, 0, 1)})`;
@@ -610,7 +612,7 @@ function frame(now) {
     if (end) finish(end);
     if (runKey && canRun(st, zoneIdx()) && !game.halt && !game.chase && game.phase === 'play') {
       game.runHold += dt;
-      if (game.runHold >= 1.1) { runKey = false; game.runHold = 0; const res = tryRun(st, zoneIdx()); if (res === 'chase') chase(); else finish(res, res !== 'turn'); }
+      if (game.runHold >= 1.1) { runKey = false; game.runHold = 0; const res = tryRun(st, runZone()); if (res === 'chase') chase(); else finish(res, res !== 'turn'); }
     } else game.runHold = Math.max(0, game.runHold - dt * 2);
   } else if (game.phase === 'title') {
     game.s = START_S;
@@ -637,7 +639,7 @@ function frame(now) {
   game.look += (game.lookTarget - game.look) * Math.min(1, dt * 3);
   if (!game.dragging) { game.userYaw *= 1 - Math.min(1, dt * 1.5); game.userPitch *= 1 - Math.min(1, dt * 1.5); }
   if (game.flee) game.shownDist += (100 - game.shownDist) * Math.min(1, dt * 1.2);
-  const sync = tooClose(st, zoneIdx()) || game.chase; // 足音が重なる = 走っても逃げきれない
+  const sync = tooClose(st, runZone()) || game.chase; // 足音が重なる = 走っても逃げきれない
 
   // 足音。遠いうちは半拍ずれて背後から聞こえ、近づくと自分の歩調に重なる。
   const closeness = game.chase ? 0.93 : 1 - game.shownDist / 100, playing = game.phase === 'play' || game.phase === 'ending';
@@ -716,6 +718,7 @@ if (new URLSearchParams(location.search).has('fps')) { // 実機で重さを見�
   const el = document.createElement('div'); el.id = 'fps'; document.body.appendChild(el); let low = 999;
   setInterval(() => { const q = world.stats(); if (q.fps && game.phase === 'play') low = Math.min(low, q.fps); el.textContent = `読込 ${(readyMs / 1000).toFixed(1)}秒 / 毎秒 ${q.fps}コマ（最低 ${low === 999 ? '-' : low}）/ 画質 ${q.ratio}`; }, 500);
 }
+audio.want(NODES[0].variants.map((v) => v.text)); // 最初の一言は、歩きだす前に読んでおく
 $('start').disabled = false; $('start').textContent = '歩きだす'; $('title').classList.remove('wait');
 { // 前回、途中で閉じていたら続きから歩ける
   const w = store.get(WALK_KEY, null);
