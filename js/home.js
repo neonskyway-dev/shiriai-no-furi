@@ -4,7 +4,24 @@ import * as THREE from '../lib/three.module.min.js';
 const PI = Math.PI, OX = 400, OZ = 400, W = 1.9, LEN = 4.4, H = 2.5;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
-const HAND = '"Klee One", "Zen Kaku Gothic New", sans-serif';
+const HAND = '"Shiriai Hand", "Zen Kaku Gothic New", sans-serif'; // fonts/hand.woff2 は使う文字だけを抜き出したもの。文面を変えたら tools/hand_font.sh で作り直す
+// 人が書いた字に見せる。1文字ごとに大きさ・傾き・高さ・太さを変え、行は少しずつ右上がりに。seed が同じなら毎回同じ字になる
+export function pen(c, text, x, y, size, { align = 'left', seed = 1, rise = -0.012, weight = 1 } = {}) {
+  let q = seed * 9301 + text.length * 49297; const rnd = () => { q = (q * 9301 + 49297) % 233280; return q / 233280 - 0.5; };
+  const glyphs = [...text].map((ch) => {
+    const z = size * (/[ぁ-んァ-ヶ]/.test(ch) ? 0.93 : /[一-龠]/.test(ch) ? 1.08 : 1) * (1 + rnd() * 0.16); c.font = `${z.toFixed(1)}px ${HAND}`;
+    return { ch, z, w: ch === ' ' ? size * 0.4 : c.measureText(ch).width * (0.93 + rnd() * 0.09) };
+  });
+  const all = glyphs.reduce((n, g) => n + g.w, 0); let at = align === 'center' ? -all / 2 : align === 'right' ? -all : 0, sway = 0, press = 0;
+  c.save(); c.translate(x, y); c.rotate(rise + rnd() * 0.008); c.textAlign = 'center'; c.lineJoin = c.lineCap = 'round'; c.strokeStyle = c.fillStyle;
+  for (const g of glyphs) {
+    sway = sway * 0.6 + rnd() * size * 0.07; press = press * 0.75 + rnd() * 0.35;
+    c.save(); c.translate(at + g.w / 2, sway); c.transform(1, rnd() * 0.05, -0.03 + rnd() * 0.12, 0.97 + rnd() * 0.1, 0, 0); c.rotate(rnd() * 0.1);
+    c.font = `${g.z.toFixed(1)}px ${HAND}`; c.globalAlpha = Math.min(1, 0.92 + press * 0.12); c.lineWidth = size * (0.026 + press * 0.012) * weight; c.fillText(g.ch, 0, 0); c.strokeText(g.ch, 0, 0); c.restore();
+    at += g.w;
+  }
+  c.restore(); return all;
+}
 
 function tex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -54,16 +71,16 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
   function pinAll() {
     return (async () => {
       const img = new Image(); img.src = 'people/album.jpg';
-      const font = document.fonts?.load(`600 40px "Klee One"`, LETTER.join('') + CAPS.join('') + MEMOS.join('') + Object.values(PS).flat().join('') + '―わたしより');
+      const font = document.fonts?.load(`40px "Shiriai Hand"`, LETTER.join('') + CAPS.join('') + MEMOS.join('') + Object.values(PS).flat().join('') + '―わたしより');
       await Promise.race([Promise.allSettled([img.decode(), font]), new Promise((r) => setTimeout(r, 8000))]);
       const photo = CAPS.map((cap, i) => tex(256, 304, (c) => {
         c.fillStyle = '#f1ece0'; c.fillRect(0, 0, 256, 304);
         if (img.naturalWidth) c.drawImage(img, i * 300, 0, 300, 300, 14, 14, 228, 228);
-        c.fillStyle = '#2b2a33'; c.font = `600 24px ${HAND}`; c.textAlign = 'center'; c.fillText(cap, 128, 280);
+        c.fillStyle = '#2b2a33'; pen(c, cap, 128, 282, 26, { align: 'center', seed: i + 2 });
       }));
-      const memo = MEMOS.map((t) => tex(256, 200, (c) => {
-        c.fillStyle = '#e8d27c'; c.fillRect(0, 0, 256, 200); c.fillStyle = '#2b2a33'; c.font = `600 ${32}px ${HAND}`; c.textAlign = 'center';
-        t.split('\n').forEach((l, i, a) => c.fillText(l, 128, 110 + (i - (a.length - 1) / 2) * 48));
+      const memo = MEMOS.map((t, k) => tex(256, 200, (c) => {
+        c.fillStyle = '#e8d27c'; c.fillRect(0, 0, 256, 200); c.fillStyle = '#2b2a33'; 
+        t.split('\n').forEach((l, i, a) => pen(c, l, 128, 112 + (i - (a.length - 1) / 2) * 50, 34, { align: 'center', seed: k * 3 + i + 11, weight: 1.5 }));
       }));
       let n = 0; const rot = () => Math.sin(++n * 7.3) * 0.09;
       const end = LEN - 0.012;
@@ -78,9 +95,10 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
     if (letter) { g.remove(letter); letter.material.map.dispose(); letter.material.dispose(); letter.geometry.dispose(); }
     letter = pin(tex(640, h, (c) => {
       c.fillStyle = '#f7f3e8'; c.fillRect(0, 0, 640, h); c.strokeStyle = 'rgba(80,110,150,.22)'; for (let y = 116; y < h - 20; y += gap) { c.beginPath(); c.moveTo(36, y); c.lineTo(604, y); c.stroke(); }
-      c.fillStyle = '#23222b'; c.textAlign = 'left'; LETTER.forEach((l, i) => { c.font = `600 ${i === 1 ? 58 : 39}px ${HAND}`; c.fillText(l, 50, 104 + i * gap); });
-      c.textAlign = 'right'; c.font = `600 34px ${HAND}`; c.fillText('― わたしより', 594, 104 + 7.4 * gap);
-      c.textAlign = 'left'; c.fillStyle = '#2f4a86'; c.font = `600 31px ${HAND}`; add.forEach((l, i) => c.fillText(l, 50, 104 + (8.45 + i * 0.8) * gap));
+      c.fillStyle = '#23222b'; LETTER.forEach((l, i) => l && pen(c, l, 48 + [0, 5, 0, -3, 6, 1, 8][i], 106 + i * gap, i === 1 ? 62 : 42, { seed: i + 3, weight: i === 1 ? 1.5 : 1.1 }));
+      c.lineWidth = 3; c.lineCap = 'round'; c.strokeStyle = c.fillStyle; c.beginPath(); c.moveTo(56, 124 + gap); c.quadraticCurveTo(250, 113 + gap, 462, 117 + gap); c.stroke(); // 「夫です」に、手で引いた線
+      pen(c, '― わたしより', 594, 106 + 7.4 * gap, 37, { align: 'right', seed: 21, weight: 1.1 });
+      c.fillStyle = '#2f4a86'; add.forEach((l, i) => pen(c, l, 48, 106 + (8.45 + i * 0.8) * gap, 32, { seed: i + 31, weight: 1.1 }));
     }), 0.36, 0.36 * h / 640, 0, 1.54, LEN - 0.042, PI, 0.012);
   }
 
