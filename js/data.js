@@ -18,7 +18,7 @@ export const TUNING = {
   startAttitude: 10,
   agree:   { d: -5, a: -10, drain: 0.22 },
   deflect: { d: -1, a: 3, aStreak: 5, drain: 0.04, drainKeep: 0.55 },
-  deny:    { d: 9, a: 17 },
+  deny:    { d: 9, a: 25 },
   // 返事を迷った時。step 秒で半歩寄り、nudge 秒で間を突いてくる。寄るだけでは捕まらない(floor)
   hesitate: { extra: 3, step: { at: 3.4, d: -4 }, nudge: { at: 6.2, d: -2, a: 2 }, floor: 4 },
   // 小道で走って逃げきれなかった時
@@ -61,7 +61,7 @@ const NOBODY = { type: 'callout', callout: 'none', text: '（あたりを見回�
 export const NODES = [
   // ───────── 区間1 大通り ─────────
   {
-    id: 'm1', zone: 0, at: 0.02, timeLimit: 9,
+    id: 'm1', zone: 0, at: 0.45, timeLimit: 9,
     variants: [{ uses: [], text: 'あれ? ……やっぱり。久しぶり!' }],
     choices: [
       { type: 'agree',   text: 'あ……どうも、お久しぶりです', reply: 'だよね。変わってないなあ' },
@@ -83,7 +83,7 @@ export const NODES = [
     },
   },
   {
-    id: 'm2', zone: 0, at: 0.28, timeLimit: 8,
+    id: 'm2', zone: 0, at: 0.59, timeLimit: 8,
     variants: [{ uses: [], text: '駅前、昔とだいぶ変わったよね' }],
     choices: [
       { type: 'agree',   text: 'そうですね。前は、もっと静かでした', d: -3, reply: 'だよね。俺、あの頃のほうが好きだったな' },
@@ -105,7 +105,7 @@ export const NODES = [
     },
   },
   {
-    id: 'm3', zone: 0, at: 0.48, timeLimit: 8,
+    id: 'm3', zone: 0, at: 0.73, timeLimit: 8,
     variants: [{ uses: [], text: 'ごめん、ど忘れ。……名前、なんて呼んでたっけ' }],
     choices: [
       { type: 'agree',   text: '佐伯ですよ。忘れないでください', leaks: ['name'],
@@ -128,7 +128,7 @@ export const NODES = [
     },
   },
   {
-    id: 'm4', zone: 0, at: 0.68, timeLimit: 8,
+    id: 'm4', zone: 0, at: 0.87, timeLimit: 8,
     variants: [
       { uses: ['name'], text: '佐伯さん、仕事はまだ、あそこ?' },
       { uses: [], text: '仕事はまだ、あそこ?' },
@@ -154,21 +154,10 @@ export const NODES = [
       ],
     },
   },
-  {
-    id: 'm5', zone: 0, at: 0.88, timeLimit: 8,
-    variants: [{ uses: [], text: 'あそこ、前は別の店だったよね。……あ、曲がるんだ。俺もこっち' }],
-    choices: [
-      { type: 'agree',   text: '近道なんですよ、ここ', reply: 'へえ、いい道知ってるね' },
-      { type: 'deflect', text: '暗いので、足元気をつけてくださいね', reply: '優しいなあ。ありがと' },
-      { type: 'deny',    text: 'ここからは一人で大丈夫です', reply: 'そう? でも暗いし、そこまでは一緒に' },
-      { type: 'callout', callout: 'weak', text: '（大通りの人波を振り返る）',
-        reply: '誰か知り合いでもいた?' },
-    ],
-  },
 
   // ───────── 区間2 小道 ─────────
   {
-    id: 'a1', zone: 1, at: 0.1, timeLimit: 8,
+    id: 'a1', zone: 1, at: 0.12, timeLimit: 8,
     variants: [{ uses: [], text: '静かだね、この道。……足元、見える?' }],
     choices: [
       { type: 'agree',   text: '慣れてますから。一人暮らしも長いので', leaks: ['livesAlone'],
@@ -190,7 +179,7 @@ export const NODES = [
     },
   },
   {
-    id: 'a2', zone: 1, at: 0.3, timeLimit: 8,
+    id: 'a2', zone: 1, at: 0.42, timeLimit: 8,
     variants: [
       { uses: ['livesAlone'], text: '一人だと、ご家族も心配するでしょ。元気にしてる?' },
       { uses: [], text: 'ご家族は元気? 最近、会えてる?' },
@@ -204,7 +193,7 @@ export const NODES = [
     ],
   },
   {
-    id: 'a3', zone: 1, at: 0.5, timeLimit: 8,
+    id: 'a3', zone: 1, at: 0.72, timeLimit: 8,
     variants: [{ uses: [], text: '前もこうやって歩いたよね。覚えてる?' }],
     choices: [
       { type: 'agree',   text: 'ああ……ありましたね、そんなことも', d: -3, reply: 'でしょ。あの時も寒かった' },
@@ -224,63 +213,8 @@ export const NODES = [
       ],
     },
   },
-  {
-    id: 'a4', zone: 1, at: 0.7, timeLimit: 8,
-    variants: [
-      { uses: [], when: { attMin: 50 }, text: 'さっきから、なんか他人行儀じゃない?',
-        choices: [
-          { type: 'agree',   text: 'いえ、そんなつもりじゃ。少し疲れてて', d: -3, reply: 'そっか。じゃあ、ゆっくり歩こう' },
-          { type: 'deflect', text: '敬語、癖なんです', reply: '真面目だなあ' },
-          { type: 'deny',    text: '他人、ですから', reply: '……他人。そう見えてるんだ' },
-          NOBODY,
-        ] },
-      { uses: [], text: '歩くの速いね。急いでる?' },
-    ],
-    choices: [
-      { type: 'agree',   text: 'いえ、そんな。ゆっくり行きましょう', d: -3, reply: 'うん。そのほうがいい' },
-      { type: 'deflect', text: '明日も早いので', reply: '真面目だなあ' },
-      { type: 'deny',    text: '急いでいます。先に行ってください', reply: '先に? ……一緒に帰ってるのに?' },
-      NOBODY,
-    ],
-  },
-  {
-    id: 'a5', zone: 1, at: 0.9, timeLimit: 8,
-    variants: [
-      { uses: [], when: { usedMin: 1 }, text: 'あ、明るくなってきた。……もうすぐ、着いちゃうね' },
-      { uses: [], text: 'あ、明るくなってきた。ちょっと、ほっとするね' },
-    ],
-    choices: [
-      { type: 'agree',   text: 'ふふ、そうですね', reply: 'ね' },
-      { type: 'deflect', text: 'あ、お店、まだ開いてますね', reply: 'ほんとだ。遅くまでやってるんだ' },
-      { type: 'deny',    text: '私は、明るい方が安心です', reply: 'うん。……俺も、そのほうがいいと思う' },
-      { type: 'callout', callout: 'none', text: '（明かりの方へ声を出そうとする。まだ遠い）',
-        reply: 'どうしたの。……大丈夫、ここにいるよ' },
-    ],
-  },
 
   // ───────── 区間3 商店の明かり ─────────
-  {
-    id: 's1', zone: 2, at: 0.1, timeLimit: 8,
-    variants: [{ uses: [], text: '何か買ってく? 付き合うよ' }],
-    choices: [
-      { type: 'agree',   text: 'じゃあ、ちょっとだけ', reply: 'いいね。ゆっくり選びなよ' },
-      { type: 'deflect', text: '今日は買うもの、ないんです', reply: 'そっか。じゃあ、まっすぐ帰ろう' },
-      { type: 'deny',    text: '買い物は一人でしますから', reply: 'ああ、うん。……そうだよね' },
-      { type: 'callout', callout: 'weak', text: '「こんばんは」（シャッターを下ろす店主に）',
-        reply: '知り合い? 顔が広いね' },
-    ],
-    alt: { // 2回目以降の別の会話
-      variants: [
-        { uses: [], text: 'お腹、すいてない? 何か食べてく?' },
-      ],
-      choices: [
-        { type: 'agree', text: 'いいですね。今度、ぜひ', reply: '今度、ね。約束だよ' },
-        { type: 'deflect', text: '家に作り置きがあるので', reply: 'ちゃんとしてるなあ' },
-        { type: 'deny', text: 'あなたとは、行きません', reply: '……はっきり言うね' },
-        { type: 'callout', callout: 'weak', text: '「こんばんは」（シャッターを下ろす店主に）', reply: '知り合い? 顔が広いね' },
-      ],
-    },
-  },
   {
     id: 's2', zone: 2, at: 0.26, timeLimit: 9,
     variants: [
@@ -295,7 +229,7 @@ export const NODES = [
     ],
   },
   {
-    id: 's3', zone: 2, at: 0.42, timeLimit: 9,
+    id: 's3', zone: 2, at: 0.58, timeLimit: 9,
     variants: [{ uses: [], text: '家、もうすぐだよね。送ってくよ' }],
     choices: [
       { type: 'agree',   text: 'この先の、公園の手前を曲がったところです', leaks: ['homeDirection'],
@@ -305,64 +239,10 @@ export const NODES = [
       { type: 'callout', callout: 'strong', text: '「あの、すみません!」（店の中へ）', reply: '' },
     ],
   },
-  {
-    id: 's4', zone: 2, at: 0.58, timeLimit: 8,
-    variants: [
-      { uses: [], when: { attMin: 50 }, text: '……ねえ。本当は、迷惑?' },
-      { uses: [], text: 'こうして話すの、楽しいね',
-        choices: [
-          { type: 'agree',   text: 'ええ、楽しいです', reply: 'よかった。俺も' },
-          { type: 'deflect', text: '夜は冷えますね、やっぱり', reply: '……うん。冷えるね' },
-          { type: 'deny',    text: '正直に言うと、少し困っています', reply: '困ってる。……そっか、困らせてるか' },
-          { type: 'callout', callout: 'weak', text: '（自転車の人に会釈する）', reply: '今の人も、知り合い?' },
-        ] },
-    ],
-    choices: [
-      { type: 'agree',   text: '迷惑なんて。楽しいですよ', reply: 'よかった。俺も' },
-      { type: 'deflect', text: '夜は冷えますね、やっぱり', reply: '……うん。冷えるね' },
-      { type: 'deny',    text: '正直に言うと、少し困っています', reply: '困ってる。……そっか、困らせてるか' },
-      { type: 'callout', callout: 'weak', text: '（自転車の人に会釈する）', reply: '今の人も、知り合い?' },
-    ],
-  },
-  {
-    id: 's5', zone: 2, at: 0.74, timeLimit: 8,
-    variants: [
-      { uses: ['homeDirection'], text: '公園の手前、だったね。じゃあ、あっちだ' },
-      { uses: [], text: '次、どっち?' },
-    ],
-    choices: [
-      { type: 'agree',   text: 'もう少し、まっすぐです', reply: 'うん。行こう' },
-      { type: 'deflect', text: 'どっちでしたっけ', reply: 'はは。自分の家でしょ' },
-      { type: 'deny',    text: 'ここから先は、付いてこないでください', reply: '……まだ、明るいとこだからって' },
-      { type: 'callout', callout: 'weak', text: '（店じまいの音がする方を見る）', reply: 'もう閉まるみたいだよ' },
-    ],
-  },
 
   // ───────── 区間4 自宅近くの角 ─────────
   {
-    id: 'h1', zone: 3, at: 0.12, timeLimit: 8,
-    variants: [{ uses: [], text: 'このへん、落ち着いてていいね。長いの?' }],
-    choices: [
-      { type: 'agree',   text: 'もう五年になります', d: -2, reply: '五年。じゃあ、すっかり地元だ' },
-      { type: 'deflect', text: '静かすぎるくらいです', reply: '静かなのは、いいことだよ' },
-      { type: 'deny',    text: 'それは、お話しできません',
-        reply: [{ when: { agreedMin: 3 }, text: '……さっきは普通に話してくれたのに' }, { text: '……そう。秘密が多いね' }] },
-      NOBODY,
-    ],
-    alt: { // 2回目以降の別の会話
-      variants: [
-        { uses: [], text: 'この時間、誰も歩いてないね。……いつも、こう?' },
-      ],
-      choices: [
-        { type: 'agree', text: 'そうですね。だいたい、いつも', d: -2, reply: 'そっか。……静かで、いいね' },
-        { type: 'deflect', text: '早寝の人が多いんです', reply: 'いい町だね' },
-        { type: 'deny', text: 'どうして、そんなこと聞くんですか', reply: '……ただの世間話だよ' },
-        NOBODY,
-      ],
-    },
-  },
-  {
-    id: 'h2', zone: 3, at: 0.36, timeLimit: 8,
+    id: 'h2', zone: 3, at: 0.28, timeLimit: 8,
     variants: [
       { uses: ['livesAlone'], text: '一人だと、帰ってから、さみしくない?',
         choices: [
@@ -382,20 +262,7 @@ export const NODES = [
     ],
   },
   {
-    id: 'h3', zone: 3, at: 0.6, timeLimit: 8,
-    variants: [
-      { uses: ['homeDirection'], when: { told: true }, text: '公園、見えてきた。あの角だね' },
-      { uses: [], text: 'そろそろ、かな' },
-    ],
-    choices: [
-      { type: 'agree',   text: 'ええ、もうすぐそこです', reply: 'あっという間だったね' },
-      { type: 'deflect', text: '今日は、ありがとうございました', reply: 'まだ着いてないよ' },
-      { type: 'deny',    text: 'ここで、帰ってください', reply: '……あと少しなのに?' },
-      NOBODY,
-    ],
-  },
-  {
-    id: 'h4', zone: 3, at: 0.92, timeLimit: 10, final: true,
+    id: 'h4', zone: 3, at: 0.8, timeLimit: 10, final: true,
     variants: [{ uses: [], text: '……じゃあ、ここで?' }],
     choices: [
       { type: 'agree',   text: '家の前まで、お願いします', d: -100, reply: 'もちろん' },
@@ -407,7 +274,7 @@ export const NODES = [
 
   // ───────── 遠回り コンビニの通り ─────────
   {
-    id: 't1', zone: 4, at: 0.12, timeLimit: 8,
+    id: 't1', zone: 4, at: 0.15, timeLimit: 8,
     variants: [
       { uses: ['homeDirection'], text: '公園の手前、じゃなかったっけ。……こっち、反対だよ' },
       { uses: [], text: 'あれ、こっち? ……そっか。じゃあ、遠回りしよう' },
@@ -420,17 +287,7 @@ export const NODES = [
     ],
   },
   {
-    id: 't2', zone: 4, at: 0.42, timeLimit: 8,
-    variants: [{ uses: [], text: 'コンビニ、寄るの? 付き合うよ' }],
-    choices: [
-      { type: 'agree',   text: 'すぐ済みますから', reply: 'うん。ゆっくりでいいよ。待ってるから' },
-      { type: 'deflect', text: '飲み物を切らしてて', reply: 'そっか。喉、渇くよね' },
-      { type: 'deny',    text: '一人で行きます', reply: 'わかった。……じゃあ、ここで待ってる' },
-      { type: 'callout', callout: 'strong', text: '「すみません!」（店先の店員に）', reply: '' },
-    ],
-  },
-  {
-    id: 't3', zone: 4, at: 0.76, timeLimit: 10, final: true,
+    id: 't3', zone: 4, at: 0.7, timeLimit: 10, final: true,
     variants: [{ uses: [], text: '着いたね。……入らないの?' }],
     choices: [
       { type: 'agree',   text: 'やっぱり、家まで一緒にお願いします', d: -100, reply: 'うん。そうしよう' },
@@ -441,9 +298,11 @@ export const NODES = [
   },
 ];
 
+const nodeAt = (id) => NODES.findIndex((n) => n.id === id);
+
 // 自宅の角の手前で、1回だけ選ぶ。before 番目の会話に入る前に出る。
 export const FORK = {
-  before: 15, stopAt: 231, timeLimit: 9, detourNode: 19,
+  before: nodeAt('h2'), stopAt: 231, timeLimit: 9, detourNode: nodeAt('t1'),
   hint: 'ここを曲がれば、家。……たぶん。', nudge: '……どっち?',
   silent: '（足が、勝手に角を曲がる）',
   choices: [
@@ -471,7 +330,7 @@ export const PASSERBY = { text: 'あら、こんばんは。今日も、お二�
 export const COVER = { text: 'どうしました? ……いつも一緒の方じゃないですか', stranger: 'すみません。今日、ちょっと疲れてるみたいで', thought: '自分だけが、この人を知らない。' };
 
 // 商店街に入ると必ず聞こえる。周りの人は、2人のことを知っている。
-export const GREET = { before: 10, who: '店の奥の声', text: 'お、今日も二人か。おかえり', stranger: 'ただいま', thought: '店の人も、この人を知っている。' };
+export const GREET = { before: nodeAt('s2'), who: '店の奥の声', text: 'お、今日も二人か。おかえり', stranger: 'ただいま', thought: '店の人も、この人を知っている。' };
 
 // 名字を話していると、名前を呼んで信用させる。助かるまでにもう1回かかる。
 export const COVER_NAMED = [

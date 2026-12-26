@@ -4,9 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>知り合いのふり</title>
-<meta name="description" content="仕事帰りの夜道。知らない人が「久しぶり」と笑って、隣を歩きはじめた。……誰だっけ。約5分の会話型ホラー。">
-<meta property="og:title" content="知り合いのふり">
-<meta property="og:description" content="仕事帰りの夜道。知らない人が「久しぶり」と笑って、隣を歩きはじめた。……誰だっけ。約5分、音ありを推奨。">
+<meta name="description" content="知らない人が「久しぶり」と笑って、隣を歩きはじめた。……誰だっけ。ブラウザですぐ遊べる、3分の心理ホラー。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="知り合いのふり">
+<meta property="og:url" content="https://neonskyway-dev.github.io/shiriai-no-furi/">
+<meta property="og:title" content="知り合いのふり ― 3分の心理ホラー">
+<meta property="og:description" content="知らない人が「久しぶり」と笑って、隣を歩きはじめた。……誰だっけ。スマホのブラウザですぐ遊べます。">
+<meta property="og:image" content="https://neonskyway-dev.github.io/shiriai-no-furi/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="夜の商店街で、影になった男性が隣を歩いている">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#090a10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23090a10'/%3E%3Ccircle cx='16' cy='11' r='5' fill='%23f0c27a'/%3E%3Cpath d='M6 30c1-9 5-12 10-12s9 3 10 12z' fill='%23f0c27a'/%3E%3C/svg%3E">
 <meta name="claude:search" content="一人称の会話型ホラー。夜の帰り道、思い出せない相手に話を合わせながら家まで歩く。心理ホラー、ウォーキングシム、ノベルゲーム風。">
@@ -32,7 +40,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, .55) 100%); }
-#loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--ink); color: var(--dim); font-family: var(--display); letter-spacing: .3em; z-index: 9; }
 
 /* HUD */
 #hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s; display: flex; flex-direction: column; justify-content: space-between; padding: 16px; }
@@ -86,7 +93,6 @@ button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 #run.near { border-color: rgba(236, 230, 218, .18); color: var(--dim); }
 #paused { margin: 6px 0 2px; font-size: 12px; letter-spacing: .12em; color: var(--lamp); }
 #resume { align-self: flex-start; }
-#loading b { font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: .05em; }
 #retry { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); }
 #retry[hidden] { display: none; }
 #retry .ghost { padding: 10px 14px; }
@@ -102,6 +108,10 @@ h1 { font-family: var(--display); font-weight: 700; font-size: clamp(38px, 7vw, 
 .how b { color: var(--paper); font-weight: 700; margin-right: 8px; }
 .primary { align-self: flex-start; background: var(--paper); color: var(--ink); border: 0; border-radius: 2px; padding: 13px 34px; font-family: var(--display); font-weight: 700; font-size: 17px; letter-spacing: .2em; }
 .primary:hover { background: var(--lamp); }
+.primary:disabled { background: #2a2b34; color: #b9b3a8; cursor: default; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+a.primary { text-decoration: none; display: inline-block; }
+#title.wait { background: var(--ink); }
+#load-error { margin: 0; font-size: 13px; color: var(--dim); }
 .acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .ghost { background: none; border: 1px solid rgba(236, 230, 218, .35); border-radius: 2px; padding: 12px 16px; font-size: 13px; color: var(--paper); }
 .ghost:hover { border-color: var(--lamp); color: var(--lamp); }
@@ -198,7 +208,7 @@ h1 { font-family: var(--display); font-weight: 700; font-size: clamp(38px, 7vw, 
   </div>
 </div>
 
-<div id="title" class="screen on">
+<div id="title" class="screen on wait">
   <div class="inner">
     <h1>知り合いの<br>ふり</h1>
     <p class="lead">仕事帰り、十九時すぎ。<br>知らない人が「久しぶり」と笑って、<br>隣を歩きはじめた。<br>……誰だっけ。</p>
@@ -207,9 +217,10 @@ h1 { font-family: var(--display); font-weight: 700; font-size: clamp(38px, 7vw, 
       <li><b>返事を選ぶ</b>タップか1〜4キー。黙っていると、寄ってくる</li>
       <li><b>話を合わせる</b>気づかれないが、だんだん近くなる</li>
       <li><b>知らないと言う</b>離れられるが、暗い道では関係がこじれる</li>
-      <li><b>約5分</b>イヤホン推奨。結末は6つ</li>
+      <li><b>約3分</b>音が出ます。イヤホン推奨。結末は6つ</li>
     </ul>
-    <button id="start" class="primary" type="button">歩きだす</button>
+    <button id="start" class="primary" type="button" disabled>夜道を用意中</button>
+    <p id="load-error" hidden>通信を確かめて、ページを開き直してください。</p>
     <button id="resume" class="ghost" type="button" hidden></button>
   </div>
 </div>
@@ -232,8 +243,9 @@ h1 { font-family: var(--display); font-weight: 700; font-size: clamp(38px, 7vw, 
       <p id="cold-note" hidden>母親のことは、一度も話していない。</p>
       <div class="foot">
         <span id="seen"></span>
-        <span class="acts"><button id="share" class="ghost" type="button">結果の文をコピー</button>
-        <button id="again" class="primary" type="button">もう一度歩く</button></span>
+        <span class="acts"><a id="post" class="primary" target="_blank" rel="noopener">Xに投稿</a>
+        <button id="again" class="ghost" type="button">もう一度歩く</button>
+        <button id="share" class="ghost" type="button">文をコピー</button></span>
       </div>
       <div id="retry" hidden><span>途中からやり直す</span><span id="retry-at" class="acts"></span></div>
       <textarea id="share-text" readonly rows="4" hidden aria-label="共有用の文"></textarea>
@@ -241,7 +253,6 @@ h1 { font-family: var(--display); font-weight: 700; font-size: clamp(38px, 7vw, 
   </div>
 </div>
 
-<div id="loading"><span>夜道を用意しています <b id="loading-n">0%</b></span></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

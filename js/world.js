@@ -523,7 +523,7 @@ export async function createWorld(canvas, onProgress) {
   addWalker({ x0: 77.1, z0: -209, x1: 77.1, z1: -209, speed: 0, yaw: -PI / 2 });
   flushBits();
   const clerk = makeFigure({ kit: 'man', tint: '#ffffff' });
-  clerk.group.position.set(77.3, 0, -122); clerk.group.rotation.y = -PI / 2 + 0.6; scene.add(clerk.group);
+  clerk.group.position.set(77.3, 0, -124); clerk.group.rotation.y = -PI / 2 + 0.6; scene.add(clerk.group);
   { // 店のエプロン。体に沿う半筒で、相手のスーツ姿と見分けがつくようにする
     const cloth = new THREE.MeshLambertMaterial({ color: '#16291f', side: THREE.DoubleSide });
     const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 0.5, 14, 1, true, -1.0, 2.0), cloth); skirt.position.set(0, 0.83, 0); skirt.scale.z = 0.86;
@@ -738,5 +738,7 @@ export async function createWorld(canvas, onProgress) {
     camera.updateProjectionMatrix();
   }
   resize();
-  return { update, resize, ZONES };
+  // 店の人が後ろになる時は、少し先に立ち直させる（こちらは彼のほうを向いていて見えない）
+  const meetClerk = (at) => { if (at == null) { clerk.group.position.z = -124; return; } const z = -90 - (at - ZONE_START[2]); if (clerk.group.position.z > z - 2.5) clerk.group.position.z = z - 5; };
+  return { meetClerk, update, resize, ZONES };
 }

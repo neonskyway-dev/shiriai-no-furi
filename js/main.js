@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const STORE_KEY = 'shiriai.endings';
 const WALK_KEY = 'shiriai.walk';
-const START_S = 3;
+const START_S = 40; // 約3分で終わるよう、大通りの途中から始める
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存なしで続ける */ } } };
 
 const audio = createAudio();
@@ -207,13 +207,13 @@ async function greet(run) {
 
 // 店の人に助けを求めても、店の人のほうが彼を知っている
 async function cover(c, run) {
-  game.lookTarget = 0.35;
+  game.slow = true; world.meetClerk(game.s); game.lookTarget = 0.35;
   await say(c.text, run, '店の人');
   await wait(0.4, run);
   game.lookTarget = 1;
   await say(c.stranger, run);
   await wait(1.4, run);
-  clearLines(); audio.hush(6); hint(c.thought, 4.5);
+  clearLines(); audio.hush(6); hint(c.thought, 4.5); game.slow = false;
   await wait(2.6, run);
 }
 
@@ -223,7 +223,7 @@ async function chase() {
   pumpWaits(); closeChoices(); clearLines(); audio.hush(6);
   if (game.inNode && !currentNode(st).final) st.nodeIdx++;
   game.inNode = false; game.glance = 0; hintTimer = 0; $('hint').classList.remove('on'); $('hint').textContent = ''; // 走って遮った会話は戻らない
-  Object.assign(game, { chase: true, talking: false, lookTarget: 0, faceDrop: 0, pair: null });
+  Object.assign(game, { slow: false, chase: true, talking: false, lookTarget: 0, faceDrop: 0, pair: null });
   $('run').disabled = true;
   try {
     await wait(5.2, run);
@@ -305,6 +305,7 @@ function showResult(id, quote) {
   game.walk.done = true; store.set(WALK_KEY, game.walk);
   $('retry').hidden = !game.walk.cps.length;
   $('retry-at').replaceChildren(...game.walk.cps.map((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.textContent = CP_NAME[c.key]; b.addEventListener('click', () => restart(i)); return b; }));
+  $('post').href = postUrl();
   $('seen').textContent = `見た結末 ${seen.length} / ${Object.keys(ENDINGS).length}`;
   const delay = 0.6 + lines.length * 1.5;
   $('phone').style.animationDelay = `${delay + 1}s`;
@@ -335,13 +336,16 @@ function shareText() {
   const e = ENDINGS[game.ending];
   let seen = 1;
   try { seen = JSON.parse(localStorage.getItem(STORE_KEY) || '[]').length || 1; } catch (err) { /* 数えずに続ける */ }
-  const lines = [`知り合いのふり ― 結末「${e.title}」（${seen}/${Object.keys(ENDINGS).length}）`];
-  lines.push(game.quote ? `「${game.quote}」` : e.lines[e.lines.length - 1]);
+  const lines = [`3分の心理ホラー『知り合いのふり』\n結末「${e.title}」（${seen}/${Object.keys(ENDINGS).length}）`];
+  lines.push(game.quote ? `「${game.quote}」` : '……誰だっけ。');
   lines.push('#知り合いのふり');
   return lines.join('\n');
 }
+// Xの投稿画面を開く。結末の名前と最後の一言だけで、話の中身は書かない
+const PUBLIC_URL = document.querySelector('meta[property="og:url"]').content;
+const postUrl = () => 'https://x.com/intent/post?text=' + encodeURIComponent(shareText()) + '&url=' + encodeURIComponent(PUBLIC_URL);
 $('share').addEventListener('click', async () => {
-  const text = shareText(), box = $('share-text');
+  const text = shareText() + '\n' + PUBLIC_URL, box = $('share-text');
   box.value = text; box.hidden = false;
   try { await navigator.clipboard.writeText(text); $('share').textContent = 'コピーしました'; }
   catch (err) { box.focus(); box.select(); $('share').textContent = '下の文を選んでコピー'; }
@@ -354,9 +358,9 @@ function startGame(saved) {
   game.s = saved?.s ?? START_S;
   Object.assign(game, { phase: 'play', mode: 'walk', lookTarget: 0, gaze: 0.35, lampDim: 1, shownDist: game.st.distance, runHold: 0, zone: -1, userYaw: 0, userPitch: 0 });
   clearLines(); closeChoices();
-  $('share-text').hidden = true; $('share').textContent = '結果の文をコピー'; $('hint').classList.remove('on'); $('hint').textContent = ''; hintTimer = 0;
-  setRoute(game.st.route || 'home');
-  Object.assign(game, { glance: 0, chase: false, flee: false, step: 0, pair: null, pairK: 0, inNode: false, shownIn: -1, talking: false, faceDrop: 0, reveal: 0, revealHold: 0, unease: unease(game.st.used), turnPhase: '', surge: 0, quote: null, ending: null });
+  $('share-text').hidden = true; $('share').textContent = '文をコピー'; $('hint').classList.remove('on'); $('hint').textContent = ''; hintTimer = 0;
+  setRoute(game.st.route || 'home'); world.meetClerk(null);
+  Object.assign(game, { slow: false, glance: 0, chase: false, flee: false, step: 0, pair: null, pairK: 0, inNode: false, shownIn: -1, talking: false, faceDrop: 0, reveal: 0, revealHold: 0, unease: unease(game.st.used), turnPhase: '', surge: 0, quote: null, ending: null });
   for (const id of ['title', 'result', 'fade']) $(id).classList.remove('on');
   $('hud').classList.remove('off', 'speak'); $('hud').classList.add('on');
   conversation(game.run);
@@ -428,7 +432,7 @@ function textTop() {
 }
 
 // ───────── メインループ ─────────
-const world = await createWorld(cv, (k) => { $('loading-n').textContent = `${Math.round(k * 100)}%`; }).catch((e) => { $('loading').textContent = '読み込みに失敗しました。ページを開き直してください'; throw e; });
+const world = await createWorld(cv, (k) => { $('start').textContent = `夜道を用意中 ${Math.round(k * 95)}%`; }).catch((e) => { $('start').textContent = '読み込めませんでした'; $('load-error').hidden = false; throw e; });
 addEventListener('resize', world.resize);
 new ResizeObserver(world.resize).observe(cv);
 // まだ選んでいない間は、角の手前で立ち止まる
@@ -445,7 +449,7 @@ function frame(now) {
     const node = currentNode(st);
     const nextAt = node ? ZONE_START[node.zone] + node.at * ZONES[node.zone].length : PATH_LENGTH;
     const busy = game.talking || game.choice || $('reply').textContent;
-    target = game.chase ? 3.4 : game.pair != null ? 0.5 : busy ? (game.s > nextAt + 5 ? 0.55 : 0.95) : 1.3;
+    target = game.chase ? 3.4 : game.pair != null || game.slow ? 0.5 : busy ? (game.s > nextAt + 5 ? 0.7 : 1.4) : 1.6;
     if (game.s >= PATH_LENGTH - 3 || atCorner()) target = 0;
     const end = tick(st, dt);
     if (end) finish(end);
@@ -543,7 +547,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-$('loading').remove();
+$('start').disabled = false; $('start').textContent = '歩きだす'; $('title').classList.remove('wait');
 { // 前回、途中で閉じていたら続きから歩ける
   const w = store.get(WALK_KEY, null);
   if (w && !w.done && w.cps?.length) {

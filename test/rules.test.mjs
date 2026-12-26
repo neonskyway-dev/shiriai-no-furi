@@ -140,9 +140,7 @@ for (const t of [...NUDGES.early, ...NUDGES.later, ...CHASE_LINES, PASSERBY.text
   for (const z of [0, 1, 2, 3, 4]) for (let d = 0; d <= 100; d++) { const s = createState(); s.distance = d; const near = tooClose(s, z); assert.equal(tryRun(s, z) === 'chase', near); }
 }
 { // 家に着く結末は、最後の会話だけ。遠回りでも家まで来られたら「知られていない」にならない
-  for (let i = 0; i < 5000; i++) { const { ending, st } = play(() => Math.floor(Math.random() * 3)); if (ending === 'escort') { assert.ok(st.nodeIdx === 19 || st.nodeIdx === NODES.length); assert.ok(st.leaked.includes('homeDirection')); } }
-  // 曲がるのを見ただけなら「公園」とは言わない
-  const s = Object.assign(createState(), { nodeIdx: FORK.before }); applyFork(s, 0); assert.doesNotMatch(pickVariant(NODES.find((n) => n.id === 'h3'), s).text, /公園/);
+  for (let i = 0; i < 5000; i++) { const { ending, st } = play(() => Math.floor(Math.random() * 3)); if (ending === 'escort') { assert.ok(st.nodeIdx === FORK.detourNode || st.nodeIdx === NODES.length); assert.ok(st.leaked.includes('homeDirection')); } }
 }
 { // 漏らした情報が後で効く
   const at = (id) => NODES.find((n) => n.id === id), mk = (leaked, o = {}) => Object.assign(createState(), { leaked: [...leaked], distance: 50, attitude: 20 }, o);
@@ -152,10 +150,10 @@ for (const t of [...NUDGES.early, ...NUDGES.later, ...CHASE_LINES, PASSERBY.text
   for (const c of COVER_NAMED) { has(c.text, []); has(c.stranger, ['name']); }
   has(GREET.text, []); has(GREET.stranger, []); assert.equal(NODES[GREET.before].zone, 2);
   // 断っても引き止められて離れられない。同じ情報は1回だけ。話していなければ普通に離れる
-  const w = mk(['workplace']), r = go(w, 's1', 2); assert.equal(r.held, 'workplace'); assert.ok(w.distance < 50); go(w, 's4', 2); assert.ok(w.distance > 46);
-  const n = mk([]); assert.equal(go(n, 's1', 2).held, null); assert.ok(n.distance > 50);
+  const w = mk(['workplace']), r = go(w, 's2', 2); assert.equal(r.held, 'workplace'); assert.ok(w.distance < 50); go(w, 's3', 2); assert.ok(w.distance > 46);
+  const n = mk([]); assert.equal(go(n, 's2', 2).held, null); assert.ok(n.distance > 50);
   // 名字を話していると、声かけで助かるまでに1回多くかかる
-  const a = mk(['name']); assert.ok(go(a, 's2', 3).covered); assert.ok(!go(a, 's3', 3).ending); assert.equal(go(a, 't2', 3).ending, 'shop');
+  const a = mk(['name']); assert.ok(go(a, 's2', 3).covered); assert.ok(!go(a, 's3', 3).ending); assert.equal(go(a, 't3', 3).ending, 'shop');
   const inside = mk(['name']); assert.equal(go(inside, 't3', 3).ending, 'shop');
   // 家の場所を話していると、遠回りで距離が開かない
   const h = mk(['homeDirection'], { nodeIdx: FORK.before }); applyFork(h, 1); assert.equal(h.distance, 50);
