@@ -191,6 +191,15 @@ export const NODES = [
       { type: 'deny',    text: '家族の話は、ちょっと', reply: '……そう。聞いちゃいけなかった?' },
       NOBODY,
     ],
+    alt: { // 2回目以降。真相を知って聞くと、夫の言葉だと分かる
+      variants: [{ uses: [], text: '困った時に、電話できる人はいる? ……いるなら、いいんだ' }],
+      choices: [
+        { type: 'agree', text: '母に。腰が悪いので、心配はかけたくないですけど', leaks: ['mother'], reply: { uses: ['mother'], text: 'うん。……お母さん、声を聞くだけで喜ぶよ' } },
+        { type: 'deflect', text: 'まあ、なんとかなってます', reply: 'そっか。……なんとか、してるんだね' },
+        { type: 'deny', text: 'なんでそんなこと、聞くんですか', reply: '……心配だから。それだけ' },
+        NOBODY,
+      ],
+    },
   },
   {
     id: 'a3', zone: 1, at: 0.72, timeLimit: 8,
@@ -227,6 +236,15 @@ export const NODES = [
       { type: 'deny',    text: '答える必要、ありますか', reply: 'ないよ。ないけどさ' },
       { type: 'callout', callout: 'strong', text: '「すみません!」（店先を掃く店員に）', reply: '' },
     ],
+    alt: { // 2回目以降。真相を知って聞くと、夫の言葉だと分かる
+      variants: [{ uses: [], text: '今日は、どんな日だった? ……聞くのが、習慣でさ' }],
+      choices: [
+        { type: 'agree', text: 'いつもどおりです。毎日、同じで', d: -3, reply: 'うん。……同じ毎日が、一番いいよ' },
+        { type: 'deflect', text: '特に、なにも', reply: 'なにもない日の話も、聞きたいんだ' },
+        { type: 'deny', text: '話すことは、ありません', reply: '……昨日も、そう言ってた' },
+        { type: 'callout', callout: 'strong', text: '「すみません!」（店先を掃く店員に）', reply: '' },
+      ],
+    },
   },
   {
     id: 's3', zone: 2, at: 0.58, timeLimit: 9,
@@ -238,6 +256,15 @@ export const NODES = [
       { type: 'deny',    text: 'ここで結構です。ここで別れましょう', reply: 'ここで? ……もうちょっとだけ、いいでしょ' },
       { type: 'callout', callout: 'strong', text: '「あの、すみません!」（店の中へ）', reply: '' },
     ],
+    alt: { // 2回目以降。真相を知って聞くと、夫の言葉だと分かる
+      variants: [{ uses: [], text: '夕飯、何がいい? ……あ、いや。何、食べるのかなって' }],
+      choices: [
+        { type: 'agree', text: '近所で買って帰ります。公園の手前に、店があるので', leaks: ['homeDirection'], reply: { uses: ['homeDirection'], text: '公園の手前の。……あそこ、おいしいよね' } },
+        { type: 'deflect', text: 'まだ、決めてません', reply: 'じゃあ、温かいものにしよう。……しなよ、温かいもの' },
+        { type: 'deny', text: 'あなたには、関係ないです', reply: '……そうだね。ごめん' },
+        { type: 'callout', callout: 'strong', text: '「あの、すみません!」（店の中へ）', reply: '' },
+      ],
+    },
   },
 
   // ───────── 区間4 自宅近くの角 ─────────
@@ -260,6 +287,15 @@ export const NODES = [
       { type: 'deny',    text: 'あなたには関係ありません', reply: '……関係ない、か' },
       NOBODY,
     ],
+    alt: { // 2回目以降。真相を知って聞くと、夫の言葉だと分かる
+      variants: [{ uses: [], text: '今日、楽しかった? ……俺は、楽しかったよ' }],
+      choices: [
+        { type: 'agree', text: 'はい。……なんだか、懐かしくて', d: -6, reply: '……うん。懐かしい、か。……うん' },
+        { type: 'deflect', text: '寒かったです', reply: 'はは。早く、あったまらないとね' },
+        { type: 'deny', text: '楽しいわけ、ないでしょう', reply: '……そうだよね。毎回、ごめん' },
+        NOBODY,
+      ],
+    },
   },
   {
     id: 'h4', zone: 3, at: 0.8, timeLimit: 10, final: true,
@@ -270,6 +306,9 @@ export const NODES = [
       { type: 'deny',    text: 'ここで帰ってください。本当に', reply: '' },
       { type: 'callout', callout: 'none', text: '（窓の明かりに向かって声を上げる）', reply: '……大丈夫。落ち着いて' },
     ],
+    alt: { // 2回目以降。真相を知って聞くと、夫の言葉だと分かる
+      variants: [{ uses: [], text: '……今日は、ここまで?' }],
+    },
   },
 
   // ───────── 遠回り コンビニの通り ─────────
@@ -325,6 +364,16 @@ export const NUDGES = {
 
 // 大通りで初めて助けを求めた時。向こうは、2人を見慣れている。
 export const PASSERBY = { text: 'あら、こんばんは。今日も、お二人?', stranger: 'はは。そうなんです', thought: '……今日も?' };
+
+// 小道の途中で、街灯が消える。初回は怖く、真相を知ると、体だけが彼を覚えていたと分かる
+export const BLACKOUT = { before: 'a3', at: 0.6, dark: '街灯が、消えた。', text: '……大丈夫。ここにいるよ', again: '……大丈夫。ここにいるよ。いつも', thought: '気づくと、彼の袖をつかんでいた。……自分から?' };
+
+// 商店街の立て看板。書いてあるのは、自分のこと
+export const NOTICE = {
+  before: 's3', at: 0.46, sign: 0.53,
+  lines: ['お願い', '夜七時ごろ、この通りで', '「知らない人が', 'ついてくる」', 'と話す方がいます。', 'あわてず、いつもどおり', '見守ってください。', 'ひまわり商店会'],
+  text: '……寒いし、行こうか', again: '……それ、俺が頼んで、置いてもらったんだ', thought: '今のは、……誰のこと?',
+};
 
 // 店の人に初めて助けを求めた時。相手がうまく取り繕う。2回目か、店の中へ入れば助かる。
 export const COVER = { text: 'どうしました? ……いつも一緒の方じゃないですか', stranger: 'すみません。今日、ちょっと疲れてるみたいで', thought: '自分だけが、この人を知らない。' };

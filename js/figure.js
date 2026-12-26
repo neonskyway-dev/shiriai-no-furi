@@ -148,7 +148,7 @@ export function makeFigure(o) {
   const pelvisY = B.pelvis.position.y;
   const cur = { smile: 0.3, squint: 0.1, wide: 0, brow: 0, frown: 0, open: 0, press: 0, grin: 0, blink: 0, px: 0, py: 0 };
   const eyeY = kit.bones.find((b) => b.n === 'eye_l').h[1];
-  let blinkWait = 2 + Math.random() * 3, blink = 0, clock = Math.random() * 9;
+  let blinkWait = 2 + Math.random() * 3, blink = 0, shut = 0, clock = Math.random() * 9;
   return {
     group, shade, spine: B.spine_02, head: B.head, parts: { armR: B.upperarm_r, elbowR: B.lowerarm_r, handR: B.hand_r }, phase: Math.random() * 6, cur, eyeY,
     eyePos: (v) => B.eye_l.getWorldPosition(v).add(B.eye_r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5),
@@ -178,7 +178,8 @@ export function makeFigure(o) {
       blinkWait -= dt;
       if (blinkWait <= 0 && !t.noBlink) { blink = 1; blinkWait = 2.2 + Math.random() * 3.5; }
       blink = Math.max(0, blink - dt * 6);
-      cur.blink = Math.min(1, Math.sin(blink * PI) * 1.25);
+      shut += ((t.shut ? 1 : 0) - shut) * Math.min(1, dt * 7);
+      cur.blink = Math.max(shut, Math.min(1, Math.sin(blink * PI) * 1.25));
       const w = { ...cur, wide: cur.wide * (1 - cur.blink), squint: cur.squint * (1 - cur.blink), smile: cur.smile * (1 - cur.open * 0.35) };
       for (const m of meshes) m.userData.names.forEach((n, i) => { m.morphTargetInfluences[i] = w[n]; });
       for (const e of [B.eye_l, B.eye_r]) e.rotation.set(cur.py, cur.px, 0);

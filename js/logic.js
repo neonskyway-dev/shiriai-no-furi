@@ -3,13 +3,13 @@ import { TUNING as T, ZONES, NODES, FAREWELL, RUN_RULES, DEFLECT_WARN, NUDGES, P
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-// varied: 2回目以降。いくつかの会話が、別の話題に入れ替わる
-export function createState(varied = false) {
+// all: ちょうど2回目。別の会話を全部見せる / varied: 2回目以降。いくつかの会話が、別の話題に入れ替わる
+export function createState(varied = false, all = false) {
   return {
     distance: T.startDistance, attitude: T.startAttitude,
     drain: 0, agreeStreak: 0, deflectStreak: 0,
-    alts: varied ? NODES.filter((n) => n.alt && (n.id === 'm1' || Math.random() < 0.6)).map((n) => n.id) : [],
-    leaked: [], used: 0, passed: false, greeted: false, covered: 0, held: [], exploited: [], agreed: 0, chases: 0, nudges: 0, route: null, showedHome: false, first: false, nodeIdx: 0, coldRead: false,
+    alts: varied ? NODES.filter((n) => n.alt && (all || n.id === 'm1' || Math.random() < 0.6)).map((n) => n.id) : [],
+    leaked: [], used: 0, passed: false, greeted: false, covered: 0, held: [], exploited: [], agreed: 0, chases: 0, nudges: 0, route: null, showedHome: false, first: false, seenDark: false, seenNotice: false, nodeIdx: 0, coldRead: false,
   };
 }
 

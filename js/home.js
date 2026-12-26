@@ -11,6 +11,12 @@ function tex(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const LETTER = ['さっき 隣を歩いていた人は', 'あなたの夫です。', '', 'あなたは 毎日、彼を忘れます。', 'こわがらせないように', '「知り合いのふり」を', 'してくれています。'];
+// 2回目からは、前の日に何と言ったかが書き足されている
+const PS = {
+  welcome: ['きのうは「おかえり」と 言えました。', '彼は うつむいて、それから 笑いました。'],
+  who: ['きのうは「どちら様」と 言いました。', 'きょうは、おかえりと 言えますように。'],
+  shut: ['きのうは ドアを 押さえました。', 'きょうは、開けられますように。'],
+};
 const CAPS = ['はじめて会った日', '結婚式', '引っ越しの夜', '新婚旅行', 'わすれはじめた日', 'きのう'];
 const MEMOS = ['この人は\nこわくない', '鍵は\n彼も持っている', '名前を聞くと\n少し 泣く', '毎晩 むかえに\n来てくれる', '「だれ?」と\n言わないこと'];
 
@@ -42,10 +48,13 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
   const paper = []; let letter = null;
   const pin = (t, w, h, x, y, z, ry, rz) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); m.position.set(x, y, z); m.rotation.set(0, ry, rz); g.add(m); paper.push(m); return m; };
   let ready = null;
-  function prepare() {
-    return ready ??= (async () => {
+  function prepare(last) {
+    return (ready ??= pinAll()).then(() => write(last));
+  }
+  function pinAll() {
+    return (async () => {
       const img = new Image(); img.src = 'people/album.jpg';
-      const font = document.fonts?.load(`600 40px "Klee One"`, LETTER.join('') + CAPS.join('') + MEMOS.join('') + '―わたしより');
+      const font = document.fonts?.load(`600 40px "Klee One"`, LETTER.join('') + CAPS.join('') + MEMOS.join('') + Object.values(PS).flat().join('') + '―わたしより');
       await Promise.race([Promise.allSettled([img.decode(), font]), new Promise((r) => setTimeout(r, 8000))]);
       const photo = CAPS.map((cap, i) => tex(256, 304, (c) => {
         c.fillStyle = '#f1ece0'; c.fillRect(0, 0, 256, 304);
@@ -62,25 +71,32 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
       for (const [x, y, k] of [[-0.72, 0.62, 2], [0.7, 0.6, 1], [-0.24, 0.55, 5], [0.24, 0.58, 3], [-0.74, 2.22, 3], [0.74, 2.2, 5], [-0.76, 1.66, 4], [0.77, 1.7, 0], [-0.74, 1.14, 5], [0.75, 1.16, 2], [-0.26, 2.2, 0], [0.24, 2.23, 2], [-0.42, 1.74, 1], [0.43, 1.72, 3], [-0.41, 1.2, 0], [0.42, 1.18, 4], [0, 1.05, 5]]) pin(photo[k], 0.44, 0.522, x, y, end - n * 0.0006, PI, rot() * 1.4);
       [[-0.3, 1.98, 0], [0.26, 1.95, 1], [-0.27, 0.92, 2], [0.29, 0.9, 3]].forEach(([x, y, k]) => pin(memo[k], 0.2, 0.156, x, y, end - 0.012 - n * 0.0006, PI, rot()));
       for (const side of [-1, 1]) for (let i = 0; i < 9; i++) pin(i % 4 === 3 ? memo[(i + (side > 0 ? 2 : 0)) % 5] : photo[(i * 2 + (side > 0 ? 1 : 0) + (i > 4 ? 1 : 0)) % 6], i % 4 === 3 ? 0.2 : 0.34, i % 4 === 3 ? 0.156 : 0.404, side * (W / 2 - 0.012), [2, 1.5, 1.02][i % 3] + rot() * 0.5, 4.1 - Math.floor(i / 3) * 0.5 - rot(), -side * PI / 2, rot());
-      letter = pin(tex(640, 760, (c) => {
-        c.fillStyle = '#f7f3e8'; c.fillRect(0, 0, 640, 760); c.strokeStyle = 'rgba(80,110,150,.22)'; for (let y = 116; y < 740; y += 82) { c.beginPath(); c.moveTo(36, y); c.lineTo(604, y); c.stroke(); }
-        c.fillStyle = '#23222b'; c.textAlign = 'left'; LETTER.forEach((l, i) => { c.font = `600 ${i === 1 ? 58 : 39}px ${HAND}`; c.fillText(l, 50, 104 + i * 82); });
-        c.textAlign = 'right'; c.font = `600 34px ${HAND}`; c.fillText('― わたしより', 594, 104 + 7.4 * 82);
-      }), 0.36, 0.4275, 0, 1.54, end - 0.03, PI, 0.012);
     })();
   }
+  function write(last) {
+    const add = PS[last] || [], gap = add.length ? 74 : 82, h = 760 + (add.length ? 110 : 0); ps = add.length > 0;
+    if (letter) { g.remove(letter); letter.material.map.dispose(); letter.material.dispose(); letter.geometry.dispose(); }
+    letter = pin(tex(640, h, (c) => {
+      c.fillStyle = '#f7f3e8'; c.fillRect(0, 0, 640, h); c.strokeStyle = 'rgba(80,110,150,.22)'; for (let y = 116; y < h - 20; y += gap) { c.beginPath(); c.moveTo(36, y); c.lineTo(604, y); c.stroke(); }
+      c.fillStyle = '#23222b'; c.textAlign = 'left'; LETTER.forEach((l, i) => { c.font = `600 ${i === 1 ? 58 : 39}px ${HAND}`; c.fillText(l, 50, 104 + i * gap); });
+      c.textAlign = 'right'; c.font = `600 34px ${HAND}`; c.fillText('― わたしより', 594, 104 + 7.4 * gap);
+      c.textAlign = 'left'; c.fillStyle = '#2f4a86'; c.font = `600 31px ${HAND}`; add.forEach((l, i) => c.fillText(l, 50, 104 + (8.45 + i * 0.8) * gap));
+    }), 0.36, 0.36 * h / 640, 0, 1.54, LEN - 0.042, PI, 0.012);
+  }
 
+  const act = { t: 0, step: 0, bow: 0, sigh: 0, gazeY: 0, air: 1, close: 0 };
+  let ps = false; // 貼り紙に書き足しがあるか
   const cam = { yaw: PI, z: 1.7, pitch: 0, up: 0 };
   function update(dt, v, aspect) {
     g.visible = true;
-    if (v.cut) { v.cut = false; cam.yaw = PI; cam.z = 1.7; cam.pitch = 0; cam.up = 0; }
+    if (v.cut) { v.cut = false; Object.assign(act, { step: 0, bow: v.bow, sigh: 0, gazeY: v.gazeY, air: 1, close: 0 }); cam.yaw = PI; cam.z = 1.7; cam.pitch = 0; cam.up = 0; }
     // v.view: 'dark' 暗い廊下 / 'letter' 貼り紙 / 'door' ドア / 'him' 開いたドアの彼
     const portrait = aspect < 1, near = portrait ? 0.62 : 0.56;
-    const to = { dark: [PI, portrait ? 1.7 : 2, 0], letter: [PI, LEN - near, -0.02, portrait ? 0 : 0.04], door: [0, 2.3, -0.09, portrait ? 0 : 0.1], him: [0, portrait ? 0.5 : 0.55, 0, portrait ? 0.07 : 0.2] }[v.view];
+    const to = { dark: [PI, portrait ? 1.7 : 2, 0], letter: [PI, LEN - near - (ps ? 0.05 : 0), ps ? -0.05 : -0.02, portrait ? (ps ? 0.07 : 0) : 0.04], door: [0, 2.3, -0.09, portrait ? 0 : 0.1], him: [0, portrait ? 0.5 : 0.55, 0, portrait ? 0.07 : 0.2] }[v.view];
     const k = Math.min(1, dt * (v.view === 'letter' ? 1.8 : 2.4));
     cam.yaw += (to[0] - cam.yaw) * k; cam.z += (to[1] - cam.z) * k; cam.pitch += (to[2] - cam.pitch) * k; cam.up += ((to[3] || 0) - cam.up) * k;
     camera.clearViewOffset(); camera.position.set(OX, 1.56, OZ + cam.z); camera.rotation.set(cam.pitch, cam.yaw, 0);
-    camera.fov = portrait ? 74 : 58; camera.setViewOffset(1000 * aspect, 1000, 0, 1000 * cam.up, 1000 * aspect, 1000); // 文字の分だけ、絵を上へずらす
+    act.close += ((v.close || 0) - act.close) * Math.min(1, dt * 0.9); camera.fov = (portrait ? 74 : 58) - (portrait ? 28 : 16) * act.close; camera.setViewOffset(1000 * aspect, 1000, 0, 1000 * cam.up, 1000 * aspect, 1000); // 文字の分だけ、絵を上へずらす
     door.rotation.y = lerp(0, 1.75, smooth(v.door)); knob.rotation.z = lerp(PI / 2, 0, v.lock);
     bulb.material.color.set(v.light > 0.3 ? '#fff0cf' : '#2a2622');
     lights.forEach((l) => { l.intensity = 0; });
@@ -88,10 +104,14 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
     put(lights[0], '#ffdcae', 0, H - 0.35, 2.5, 7 * v.light); put(lights[1], '#cfd8ff', 0.5, 2.2, -1.2, 6 * v.door);
     hemi.intensity = 0.012 + 0.6 * v.light; moon.intensity = 0; fill.position.set(OX, 1.7, OZ + cam.z); fill.intensity = 0.03 + 0.5 * v.light;
     stranger.group.visible = v.door > 0.01;
-    stranger.group.position.set(OX + v.himX, 0, OZ - 0.62); stranger.group.rotation.y = v.himTurn;
-    stranger.walk(dt, v.himWalk); stranger.spine.rotation.x = 0; stranger.spine.rotation.z = 0;
-    stranger.head.rotation.set(v.bow, 0, 0); stranger.shade.reveal.value = 1;
-    stranger.face(dt, { ...v.face, talking: v.talking, px: 0, py: 0 });
+    // 息づかいと、うつむき。固まっている間(still)は、息も止まる
+    const e = (key, to, sp) => (act[key] += (to - act[key]) * Math.min(1, dt * sp));
+    act.t += dt; e('step', v.step, 1.6); e('bow', v.bow, 3); e('sigh', v.sigh, 1.8); e('gazeY', v.gazeY, 5); e('air', v.still ? 0 : 1, 6);
+    const breath = Math.sin(act.t * 1.7) * act.air * (1 + v.tremble), shiver = v.tremble * Math.sin(act.t * 23) * Math.sin(act.t * 3.1);
+    stranger.group.position.set(OX + v.himX + Math.sin(act.t * 0.6) * 0.008 * act.air, 0, OZ - 0.62 + 0.2 * act.step); stranger.group.rotation.y = v.himTurn;
+    stranger.walk(dt, v.himWalk); stranger.spine.rotation.x = breath * 0.012 + act.sigh * 0.07 + shiver * 0.004; stranger.spine.rotation.z = 0;
+    stranger.head.rotation.set(act.bow - breath * 0.008, 0, Math.sin(act.t * 0.5) * 0.02 + act.bow * 0.1); stranger.shade.reveal.value = 1;
+    stranger.face(dt, { ...v.face, press: (v.face.press || 0) + shiver * 0.12, talking: v.talking, px: 0, py: -act.gazeY });
     faceLight.intensity = 2 * v.door; faceLight.position.set(OX + 0.35, 1.85, OZ + 0.35);
   }
   // 街へ戻る前に、共用の明かりと人物を元に戻す

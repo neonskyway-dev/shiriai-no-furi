@@ -1,6 +1,6 @@
 // 3D の街と人物。ゲーム判定は持たず、main.js から渡された状態を描くだけ。
 import * as THREE from '../lib/three.module.min.js';
-import { ZONES } from './data.js';
+import { ZONES, NOTICE } from './data.js';
 import { makeFigure, loadPeople, cadence } from './figure.js';
 import { makeHome } from './home.js';
 
@@ -562,6 +562,18 @@ export async function createWorld(canvas, onProgress) {
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const tmpC = new THREE.Color(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
 
+  // 商店街の立て看板
+  const sign = new THREE.Group(), signS = ZONE_START[2] + NOTICE.sign * ZONES[2].length;
+  { const q = pathAt(signS); sign.position.set(q.x + q.dz * 1.05, 0, q.z - q.dx * 1.05); sign.rotation.y = Math.atan2(-q.dx, -q.dz) + 0.32; scene.add(sign);
+    const wood = lam('#5b4028'), leg = (x, z, rx) => { const b = new THREE.Mesh(unit, wood); b.scale.set(0.035, 1.5, 0.035); b.position.set(x, 0.74, z); b.rotation.x = rx; sign.add(b); };
+    for (const x of [-0.31, 0.31]) { leg(x, 0, 0); leg(x, -0.22, 0.28); }
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.86), new THREE.MeshBasicMaterial({ map: canvasTex(600, 860, (g, w, h) => {
+      g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a2f28'; g.lineWidth = 8; g.strokeRect(20, 20, w - 40, h - 40); g.textAlign = 'center';
+      NOTICE.lines.forEach((t, i) => { const top = i === 0, last = i === NOTICE.lines.length - 1; g.fillStyle = top ? '#8a2f28' : '#26242a'; g.font = `700 ${top ? 74 : last ? 32 : i === 2 || i === 3 ? 56 : 44}px ${FONT}`; g.fillText(t, w / 2, top ? 128 : 144 + i * 90 - (last ? 4 : 0)); });
+    }), color: '#c9c0ae' })); face.position.set(0, 1.18, 0.025); sign.add(face);
+    const back = new THREE.Mesh(unit, wood); back.scale.set(0.66, 0.92, 0.02); back.position.set(0, 1.18, 0.005); sign.add(back); }
+  st.focus = 0;
+
   const home = makeHome({ scene, camera, stranger, faceLight, fill, lights, hemi, moon: moon });
   function updateHome(dt, v) { home.update(dt, v, canvas.clientWidth / canvas.clientHeight); renderer.render(scene, camera); }
 
@@ -641,6 +653,12 @@ export async function createWorld(canvas, onProgress) {
     st.camYaw = st.camYaw == null ? target : st.camYaw + wrap(target - st.camYaw) * Math.min(1, dt * 3.2);
     camera.rotation.y = st.camYaw + v.userYaw + st.pairYaw + (st.glance += (v.glance - st.glance) * Math.min(1, dt * 2.6));
     camera.rotation.x = v.userPitch - 0.02 + v.look * 0.03;
+    st.focus += ((v.focus || 0) - st.focus) * Math.min(1, dt * 2.2);
+    if (st.focus > 0.004) { // 看板へ目が留まる
+      const dx = sign.position.x - p.x, dz = sign.position.z - p.z, f = smooth(clamp(st.focus, 0, 1));
+      camera.rotation.y += wrap(Math.atan2(-dx, -dz) - camera.rotation.y) * f;
+      camera.rotation.x += (Math.atan2(1.16 - camera.position.y, Math.hypot(dx, dz)) - camera.rotation.x) * f;
+    }
     fill.position.set(p.x, 1.7, p.z);
 
     // 笑って通り過ぎる2人連れ。v.pair は始まってからの秒数(null で不在)
@@ -665,7 +683,7 @@ export async function createWorld(canvas, onProgress) {
 
     // 顔を見せる間だけ、遠い相手にはゆっくり目が寄る
     const gap = Math.hypot(p.x - sx, p.z - sz);
-    st.zoom += (1 + (leaving ? 0 : v.reveal) * (clamp(gap / 1.9, 1, 1.8) - 1) - 0.14 * v.pairK - st.zoom) * Math.min(1, dt * 2.2);
+    st.zoom += (1 + (leaving ? 0 : v.reveal) * (clamp(gap / 1.9, 1, 1.8) - 1) - 0.14 * v.pairK + (v.focus || 0) * (camera.aspect < 1 ? 3 : 3.4) - st.zoom) * Math.min(1, dt * 2.2);
     camera.fov = 2 * Math.atan(Math.tan(baseFov() * PI / 360) / st.zoom) * 180 / PI; camera.updateProjectionMatrix();
 
     // 空と霧
