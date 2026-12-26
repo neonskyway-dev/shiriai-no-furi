@@ -135,18 +135,8 @@ a.primary { text-decoration: none; display: inline-block; }
 #end-title { font-family: var(--display); font-size: 13px; letter-spacing: .4em; color: var(--lamp); margin: 0; font-weight: 500; }
 #end-lines { display: flex; flex-direction: column; gap: 12px; }
 #end-lines p { margin: 0; line-break: strict; word-break: auto-phrase; font-family: var(--display); font-size: 17px; line-height: 1.9; animation: rise 1.4s both; text-wrap: balance; }
-#knew { font-family: var(--display); font-size: 15px; margin: 0; line-height: 1.8; }
 #end-lines p.quote { font-size: clamp(22px, 4.4vw, 30px); letter-spacing: .06em; margin-bottom: 10px; }
 #end-detail { display: flex; flex-direction: column; gap: 16px; animation: rise 1.4s both; }
-#end-detail h2 { font-size: 11px; letter-spacing: .25em; color: var(--dim); font-weight: 400; margin: 0; border-top: 1px solid rgba(236, 230, 218, .15); padding-top: 18px; }
-#leaks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
-#leaks li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--dim); }
-#leaks li.told { color: var(--paper); }
-#leaks li.told b { color: var(--alarm); }
-#leaks b { font-weight: 400; white-space: nowrap; }
-#leaks li.cold { color: var(--lamp); border-bottom: 1px solid var(--lamp); }
-#leaks li.cold b { color: var(--lamp); font-weight: 700; }
-#cold-note { font-family: var(--display); font-size: 14px; color: var(--lamp); margin: 0; line-height: 1.8; }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 560px) {
@@ -235,10 +225,6 @@ a.primary { text-decoration: none; display: inline-block; }
     <p id="end-title"></p>
     <div id="end-lines"></div>
     <div id="end-detail">
-      <h2>今日、彼に話したこと</h2>
-      <ul id="leaks"></ul>
-      <p id="knew">彼は、はじめから全部知っている。</p>
-      <p id="cold-note" hidden>母親のことは、一度も話していない。</p>
       <div class="foot">
         <span id="seen"></span>
         <span class="acts"><a id="post" class="primary" target="_blank" rel="noopener">Xに投稿</a>
@@ -246,7 +232,7 @@ a.primary { text-decoration: none; display: inline-block; }
         <button id="share" class="ghost" type="button">文をコピー</button></span>
       </div>
       <div id="retry" hidden><span>途中からやり直す</span><span id="retry-at" class="acts"></span></div>
-      <textarea id="share-text" readonly rows="4" hidden aria-label="共有用の文"></textarea>
+      <textarea id="share-text" readonly rows="6" hidden aria-label="共有用の文"></textarea>
     </div>
   </div>
 </div>

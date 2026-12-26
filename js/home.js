@@ -11,7 +11,7 @@ function tex(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const LETTER = ['さっき 隣を歩いていた人は', 'あなたの夫です。', '', 'あなたは 毎日、彼を忘れます。', 'こわがらせないように', '「知り合いのふり」を', 'してくれています。'];
-const CAPS = ['はじめて会った日', '結婚した年の春', '引っ越しの夜', 'わすれた日', 'きのう'];
+const CAPS = ['はじめて会った日', '結婚式', '引っ越しの夜', '新婚旅行', 'わすれはじめた日', 'きのう'];
 const MEMOS = ['この人は\nこわくない', '鍵は\n彼も持っている', '名前を聞くと\n少し 泣く', '毎晩 むかえに\n来てくれる', '「だれ?」と\n言わないこと'];
 
 export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hemi, moon }) {
@@ -59,9 +59,9 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
       let n = 0; const rot = () => Math.sin(++n * 7.3) * 0.09;
       const end = LEN - 0.012;
       // 正面。まん中の貼り紙を、写真が囲む
-      for (const [x, y, k] of [[-0.72, 0.62, 2], [0.7, 0.6, 1], [-0.24, 0.55, 4], [0.24, 0.58, 3], [-0.74, 2.22, 3], [0.74, 2.2, 0], [-0.76, 1.66, 4], [0.77, 1.7, 1], [-0.74, 1.14, 0], [0.75, 1.16, 2], [-0.26, 2.2, 1], [0.24, 2.23, 4], [-0.42, 1.74, 2], [0.43, 1.72, 3], [-0.41, 1.2, 1], [0.42, 1.18, 0], [0, 1.05, 4]]) pin(photo[k], 0.44, 0.522, x, y, end - n * 0.0006, PI, rot() * 1.4);
+      for (const [x, y, k] of [[-0.72, 0.62, 2], [0.7, 0.6, 1], [-0.24, 0.55, 5], [0.24, 0.58, 3], [-0.74, 2.22, 3], [0.74, 2.2, 5], [-0.76, 1.66, 4], [0.77, 1.7, 0], [-0.74, 1.14, 5], [0.75, 1.16, 2], [-0.26, 2.2, 0], [0.24, 2.23, 2], [-0.42, 1.74, 1], [0.43, 1.72, 3], [-0.41, 1.2, 0], [0.42, 1.18, 4], [0, 1.05, 5]]) pin(photo[k], 0.44, 0.522, x, y, end - n * 0.0006, PI, rot() * 1.4);
       [[-0.3, 1.98, 0], [0.26, 1.95, 1], [-0.27, 0.92, 2], [0.29, 0.9, 3]].forEach(([x, y, k]) => pin(memo[k], 0.2, 0.156, x, y, end - 0.012 - n * 0.0006, PI, rot()));
-      for (const side of [-1, 1]) for (let i = 0; i < 9; i++) pin(i % 4 === 3 ? memo[(i + (side > 0 ? 2 : 0)) % 5] : photo[(i * 2 + (side > 0 ? 1 : 0)) % 5], i % 4 === 3 ? 0.2 : 0.34, i % 4 === 3 ? 0.156 : 0.404, side * (W / 2 - 0.012), [2, 1.5, 1.02][i % 3] + rot() * 0.5, 4.1 - Math.floor(i / 3) * 0.5 - rot(), -side * PI / 2, rot());
+      for (const side of [-1, 1]) for (let i = 0; i < 9; i++) pin(i % 4 === 3 ? memo[(i + (side > 0 ? 2 : 0)) % 5] : photo[(i * 2 + (side > 0 ? 1 : 0) + (i > 4 ? 1 : 0)) % 6], i % 4 === 3 ? 0.2 : 0.34, i % 4 === 3 ? 0.156 : 0.404, side * (W / 2 - 0.012), [2, 1.5, 1.02][i % 3] + rot() * 0.5, 4.1 - Math.floor(i / 3) * 0.5 - rot(), -side * PI / 2, rot());
       letter = pin(tex(640, 760, (c) => {
         c.fillStyle = '#f7f3e8'; c.fillRect(0, 0, 640, 760); c.strokeStyle = 'rgba(80,110,150,.22)'; for (let y = 116; y < 740; y += 82) { c.beginPath(); c.moveTo(36, y); c.lineTo(604, y); c.stroke(); }
         c.fillStyle = '#23222b'; c.textAlign = 'left'; LETTER.forEach((l, i) => { c.font = `600 ${i === 1 ? 58 : 39}px ${HAND}`; c.fillText(l, 50, 104 + i * 82); });

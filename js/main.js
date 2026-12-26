@@ -1,5 +1,5 @@
 // 進行と画面。判定は logic.js、描画は world.js に任せる。
-import { ZONES, FACTS, ENDINGS, TUNING, PASSERBY, GREET, HOME_LINES, FORK, unease } from './data.js';
+import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, HOME_LINES, FORK, unease } from './data.js';
 import { createState, pickVariant, applyChoice, pickFarewell, tick, tryRun, tooClose, hesitate, chaseLine, atFork, applyFork, currentNode, canRun } from './logic.js';
 import { createWorld, PATH_LENGTH, ZONE_START, zoneAt, setRoute } from './world.js';
 import { createAudio } from './audio.js';
@@ -360,7 +360,7 @@ function leaveHome() { homeText(); $('home').classList.remove('on'); $('home-act
 function showResult(id, reply) {
   game.phase = 'result';
   window.claude?.hot?.snapshot?.(() => ({}));
-  const e = ENDINGS[id], st = game.st;
+  const e = ENDINGS[id];
   let seen = [];
   try { seen = JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); } catch (err) { /* 保存なしで続ける */ }
   if (!seen.includes(id)) seen.push(id);
@@ -369,24 +369,13 @@ function showResult(id, reply) {
   const body = $('end-lines'); body.innerHTML = '';
   const lines = ['彼は夫だった。毎日忘れて、毎日「はじめて」一緒に帰っている。', reply ? HOME_LINES[reply] : e.lines[0]];
   lines.forEach((t, i) => { const p = document.createElement('p'); p.textContent = t; p.style.animationDelay = `${0.6 + i * 1.5}s`; body.appendChild(p); });
-  const list = $('leaks'); list.innerHTML = '';
-  for (const [fid, f] of Object.entries(FACTS)) {
-    const li = document.createElement('li');
-    const told = st.leaked.includes(fid) && !(fid === 'homeDirection' && st.showedHome);
-    li.className = told ? 'told' : 'kept';
-    li.innerHTML = `<span></span><b>${told && !(fid === 'homeDirection' && st.showedHome) ? '話した' : '話していない'}</b>`;
-    li.firstChild.textContent = f.label;
-    if (fid === 'mother' && st.coldRead) li.classList.add('cold');
-    list.appendChild(li);
-  }
-  $('cold-note').hidden = !st.coldRead;
   game.walk.done = true; store.set(WALK_KEY, game.walk);
   $('retry').hidden = !game.walk.cps.length;
   $('retry-at').replaceChildren(...game.walk.cps.map((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.textContent = CP_NAME[c.key]; b.addEventListener('click', () => restart(i)); return b; }));
   $('post').href = postUrl();
   $('seen').textContent = `見た結末 ${seen.length} / ${Object.keys(ENDINGS).length}`;
   const delay = 0.6 + lines.length * 1.5;
-  $('end-detail').style.animationDelay = `${delay + 0.6}s`;
+  $('end-detail').style.animationDelay = `${delay}s`;
   $('result').classList.add('on');
 }
 
@@ -397,9 +386,9 @@ function shareText() {
   const e = ENDINGS[game.ending];
   let seen = 1;
   try { seen = JSON.parse(localStorage.getItem(STORE_KEY) || '[]').length || 1; } catch (err) { /* 数えずに続ける */ }
-  const lines = [`4分の心理ホラー『知り合いのふり』\n結末「${e.title}」（${seen}/${Object.keys(ENDINGS).length}）`];
+  const lines = [`4分の心理ホラー『知り合いのふり』\n結末「${e.title}」（${seen}/${Object.keys(ENDINGS).length}）を見た`];
   lines.push(game.quote ? `「${game.quote}」` : '……誰だっけ。');
-  lines.push('#知り合いのふり');
+  lines.push('※結末は、まだの人に言わないでください\n#知り合いのふり');
   return lines.join('\n');
 }
 // Xの投稿画面を開く。結末の名前と最後の一言だけで、話の中身は書かない
@@ -415,6 +404,7 @@ $('share').addEventListener('click', async () => {
 function startGame(saved) {
   game.run++; pumpWaits(); leaveHome();
   game.st = saved?.st ? Object.assign(createState(), saved.st) : createState(store.get(STORE_KEY, []).length > 0);
+  if (!saved?.st) game.st.first = !store.get(STORE_KEY, []).length;
   game.walk = { cps: saved?.cps || [], done: false }; store.set(WALK_KEY, game.walk); openSettings(false);
   game.s = saved?.s ?? START_S;
   Object.assign(game, { phase: 'play', mode: 'walk', lookTarget: 0, gaze: 0.35, lampDim: 1, shownDist: game.st.distance, runHold: 0, zone: -1, userYaw: 0, userPitch: 0 });
@@ -442,7 +432,7 @@ function updateHud() {
     game.zoneUntil = game.clock + 4;
   }
   $('zone').classList.toggle('on', game.clock < game.zoneUntil);
-  $('run').hidden = !canRun(game.st);
+  $('run').hidden = !canRun(game.st, z);
   if (showCue) { const near = tooClose(game.st, z); $('run').classList.toggle('near', near); $('run-label').textContent = near ? '走っても、追いつかれる' : RUN_LABEL; }
   if (showDist) { const d = Math.round(game.shownDist); $('dist-num').textContent = d; $('dist-fill').style.transform = `scaleX(${d / 100})`; }
   if (game.choice) $('timer-fill').style.transform = `scaleX(${clamp((game.choice.deadline - game.clock) / game.choice.limit, 0, 1)})`;
@@ -515,7 +505,7 @@ function frame(now) {
     if (game.s >= PATH_LENGTH - 3 || atCorner()) target = 0;
     const end = tick(st, dt);
     if (end) finish(end);
-    if (runKey && canRun(st) && !game.chase && game.phase === 'play') {
+    if (runKey && canRun(st, zoneIdx()) && !game.chase && game.phase === 'play') {
       game.runHold += dt;
       if (game.runHold >= 1.1) { runKey = false; game.runHold = 0; const res = tryRun(st, zoneIdx()); if (res === 'chase') chase(); else finish(res, res !== 'turn'); }
     } else game.runHold = Math.max(0, game.runHold - dt * 2);

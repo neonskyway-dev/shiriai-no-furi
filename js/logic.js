@@ -9,7 +9,7 @@ export function createState(varied = false) {
     distance: T.startDistance, attitude: T.startAttitude,
     drain: 0, agreeStreak: 0, deflectStreak: 0,
     alts: varied ? NODES.filter((n) => n.alt && (n.id === 'm1' || Math.random() < 0.6)).map((n) => n.id) : [],
-    leaked: [], used: 0, passed: false, greeted: false, covered: 0, held: [], exploited: [], agreed: 0, chases: 0, nudges: 0, route: null, showedHome: false, nodeIdx: 0, coldRead: false,
+    leaked: [], used: 0, passed: false, greeted: false, covered: 0, held: [], exploited: [], agreed: 0, chases: 0, nudges: 0, route: null, showedHome: false, first: false, nodeIdx: 0, coldRead: false,
   };
 }
 
@@ -122,11 +122,12 @@ export function tick(st, dt) {
 }
 
 // 走っても追いつかれる近さか。足音が重なるのは、この間だけ。
-export const tooClose = (st, zoneIdx) => st.distance < RUN_RULES[ZONES[zoneIdx].id].need;
+// はじめて遊ぶ時は、街の人が「二人」を知っていると分かるまで、逃げきれない（早く終わると、真相が効かない）
+export const tooClose = (st, zoneIdx) => (st.first && !st.greeted && zoneIdx < 2) || st.distance < RUN_RULES[ZONES[zoneIdx].id].need;
 
 export function tryRun(st, zoneIdx) {
   const rule = RUN_RULES[ZONES[zoneIdx].id];
-  if (st.distance >= rule.need) return rule.success;
+  if (!tooClose(st, zoneIdx)) return rule.success;
   // 逃げきれない。すぐ後ろを付いてきて、何事もなかったように話しかけてくる
   st.chases++; st.drain = 0;
   st.distance = Math.max(Math.min(st.distance, T.chase.floor), st.distance + T.chase.d);
@@ -171,4 +172,4 @@ export function currentNode(st) {
   return !n ? null : n.alt && st.alts.includes(n.id) ? { ...n, ...n.alt } : n;
 }
 // 声をかけられてすぐには走り出せない。最初の2往復が済んでから
-export const canRun = (st) => st.nodeIdx >= 2;
+export const canRun = (st, zoneIdx) => st.nodeIdx >= 2 && !(st.first && zoneIdx === 0);

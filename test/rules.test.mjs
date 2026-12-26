@@ -124,6 +124,7 @@ for (const t of [...NUDGES.early, ...NUDGES.later, ...CHASE_LINES, PASSERBY.text
 { // 小道: 近いと逃げきれず、十分離れていれば店へ逃げ込める
   const a = createState(); assert.equal(tryRun(a, 1), 'chase'); assert.ok(a.distance < 70);
   const b = createState(); b.distance = 80; assert.equal(tryRun(b, 1), 'shop');
+  const f = createState(); f.first = true; f.distance = 100; assert.equal(tryRun(f, 1), 'chase'); f.greeted = true; f.distance = 100; assert.equal(tryRun(f, 2), 'shop'); // 初回は、店の人に声をかけられるまで逃げきれない
   const c = createState(); let r; for (let i = 0; i < 9 && (r = tryRun(c, 1)) === 'chase'; i++); assert.equal(r, 'turn');
 }
 { // 大通りで最初に助けを求めた時だけ、笑って通り過ぎられる。明るい店の声かけは今まで通り助かる
