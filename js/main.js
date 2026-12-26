@@ -19,7 +19,7 @@ const game = {
   mode: 'walk', talking: false, userYaw: 0, userPitch: 0, dragging: false,
   lampDim: 1, clock: 0, waits: [], choice: null, runHold: 0, zone: -1, strPhase: 0, bob: 0,
   chase: false, flee: false, step: 0, pair: null, pairK: 0, inNode: false, shownIn: -1, glance: 0,
-  faceDrop: 0, reveal: 0, revealHold: 0, unease: 0, turnPhase: '', pan: 0.4, zoneUntil: 0, surge: 0, extraStep: 0, stutter: 6, wasMoving: false, quote: null, ending: null, paused: false, walk: { cps: [], done: true },
+  faceDrop: 0, reveal: 0, faceLit: 0.8, revealHold: 0, unease: 0, turnPhase: '', pan: 0.4, zoneUntil: 0, surge: 0, extraStep: 0, stutter: 6, wasMoving: false, quote: null, ending: null, paused: false, walk: { cps: [], done: true },
 };
 const CANCEL = Symbol('cancel');
 const zoneIdx = () => { const z = zoneAt(game.s); return z === 3 && game.st.route === 'detour' ? 4 : z; };
@@ -515,9 +515,13 @@ function frame(now) {
   if (game.turnPhase === 'smile') face = { smile: 0.7, squint: 0.1, brow: 0.1, noBlink: true };
   else if (game.turnPhase) face = { smile: 0, wide: 0.15, noBlink: true, snap: true };
 
-  // 顔は普段、影か逆光の中。拒んだ瞬間・豹変の直前・別れ際だけ見せる。
+  // 拒んだ瞬間・笑顔が消える直前・別れ際は、寄ってはっきり見せる。
   game.revealHold = Math.max(0, game.revealHold - dt);
   const show = game.turnPhase ? (game.turnPhase === 'dark' ? 0 : 1) : game.mode === 'face' || game.revealHold > 0 ? 1 : brink && talk ? 0.85 : 0;
+  // 顔の見え方。明るい所では普通の人。小道だけ影に沈み、街灯と自販機の前で少し戻る
+  const near = (at, w) => Math.exp(-(((game.s - at) / w) ** 2));
+  const lit = game.turnPhase === 'dark' ? 0 : [0.8, 0.1 + 0.5 * near(ZONE_START[1] + 38, 5) + 0.4 * near(ZONE_START[1] + 61, 4), 0.75, 0.5, 0.75][zoneIdx()];
+  game.faceLit += (lit - game.faceLit) * Math.min(1, dt * 1.2);
   game.reveal += (show - game.reveal) * Math.min(1, dt * (show > game.reveal ? 5 : 1.6));
 
   // 普通の人は、歩きながら前と相手を交互に見る。違和感が育つほど、こちらから目を離さなくなる。
@@ -538,7 +542,7 @@ function frame(now) {
     chase: game.chase, step: game.step, pair: game.pair, glance: game.glance,
     mode: game.mode, talking: game.talking, userYaw: game.userYaw, userPitch: game.userPitch,
     frameTop: portrait() ? 52 : 24, frameBottom: textTop(),
-    face, peer: clamp(peer, 0, 1), snapHead: game.faceDrop > 0 && u > 0.3, unease: u, reveal: game.reveal,
+    face, peer: clamp(peer, 0, 1), snapHead: game.faceDrop > 0 && u > 0.3, unease: u, reveal: game.reveal, faceLit: game.faceLit,
     approach: game.phase === 'ending' && game.ending !== 'turn' && !game.turnPhase,
     syncSteps: sync, lampDim: game.lampDim,
   });
