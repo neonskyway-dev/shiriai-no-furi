@@ -384,14 +384,20 @@ async function atHome(id, run) {
   audio.click(); h.light = 1; await wait(0.07, run); h.light = 0.05; await wait(0.16, run); h.light = 1; audio.swell();
   await wait(2.4, run);
   homeText('壁いちめんに、さっきの人。'); await wait(2.8, run);
-  homeText('……どうして、うちに。');
+  homeText('……どうして、うちに。'); await wait(2.2, run); homeText();
+  // 正体を知る前に、本人が帰ってくる。鍵を探す音の中で、貼り紙を読む
+  for (let k = 0; k < 6; k++) { audio.step(0.05 + k * 0.045, 0, true, 0.9 - k * 0.11); if (k === 3) h.view = 'door'; await wait(0.6, run); }
+  await wait(0.7, run); homeText('足音が、ドアの前で止まった。');
+  let fumbling = true;
+  (async () => { while (fumbling) { audio.keys(); await wait(1.1 + Math.random() * 0.9, run); } })().catch((e) => { if (e !== CANCEL) throw e; });
+  await wait(2.4, run); homeText('鍵を、出している。'); await wait(1.8, run);
+  h.view = 'dark';
   await act(['まん中の貼り紙を読む'], run);
-  h.view = 'letter'; await wait(4.5, run);
+  h.view = 'letter'; await wait(4.8, run);
+  fumbling = false; // 音がやむ。読み終わるのを待っていたように
   homeText('……自分の、字だ。'); await wait(2.6, run); homeText();
-  for (let k = 0; k < 6; k++) { audio.step(0.05 + k * 0.045, 0, true, 0.9 - k * 0.11); await wait(0.6, run); }
   h.view = 'door'; await wait(1.5, run);
-  homeText('足音が、ドアの前で止まった。'); audio.keys(); await wait(1.6, run);
-  audio.keys(); await wait(0.6, run); audio.unlock(); await slide('lock', 0, 0.35);
+  audio.unlock(); await slide('lock', 0, 0.35);
   homeText('外から、鍵が開いた。');
   let reply;
   if (await act(['ドアを開ける', 'ドアを押さえる'], run)) {
