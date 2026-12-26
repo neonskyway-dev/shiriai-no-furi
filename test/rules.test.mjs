@@ -163,3 +163,7 @@ for (const t of [...NUDGES.early, ...NUDGES.later, ...CHASE_LINES, PASSERBY.text
   const lo = rate(true), hi = rate(false); console.log('逃げきれる割合 全部漏らす', lo.toFixed(2), '一度も漏らさない', hi.toFixed(2)); assert.ok(hi - lo > 0.15);
 }
 console.log('OK');
+
+// 声のある台詞は、本文を直したら声も作り直す必要がある。文面がずれていないこと、音声があることを確かめる
+{ const fs = await import('node:fs'), { VOICES } = await import('../js/data.js'), src = ['data', 'main'].map((f) => fs.readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8')).join('').replace(/export const VOICES = \{[\s\S]*?\n\};/, '');
+  for (const [text, v] of Object.entries(VOICES)) { assert.ok(src.includes(`'${text}'`) || src.includes(`「${text}」`), `声の台詞が本文にない: ${text}`); assert.ok(fs.existsSync(new URL(`../sound/v_${v}.mp3`, import.meta.url)), v); } console.log('声 OK'); }

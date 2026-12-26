@@ -46,13 +46,22 @@ async function say(text, run, who = '') {
   $('reply').textContent = '';
   el.textContent = ''; el.classList.add('on');
   game.talking = true;
-  for (let i = 1; i <= text.length; i++) {
-    el.textContent = text.slice(0, i);
-    if (i % 2) voice(who);
-    await wait(/[、。…?!]/.test(text[i - 1]) ? 0.2 : 0.055, run);
-  }
+  const near = 1 - game.shownDist / 100, sec = who ? 0 : audio.speak(text, { pan: game.pan, vol: 0.6 + near * 0.4 });
+  await typing(text, sec, 0.2, 0.055, (i) => { el.textContent = text.slice(0, i); if (i % 2 && !sec) voice(who); }, run);
   game.talking = false;
   await wait(0.45, run);
+}
+// 文字を1つずつ出す。声がある台詞（sec > 0）は、声の再生位置に文字を合わせる。
+// 音が止められた時も進むよう、ゲーム内の時計でも遅れて進める
+async function typing(text, sec, stop, step, show, run) {
+  const one = (c) => (/[、。…?!]/.test(c) ? stop : step);
+  if (!sec) { for (let i = 1; i <= text.length; i++) { show(i); await wait(one(text[i - 1]), run); } return; }
+  const all = [...text].reduce((n, c) => n + one(c), 0), a0 = audio.now(), c0 = game.clock; let i = 0, t = 0;
+  await until(() => {
+    const k = Math.max(audio.now() - a0, (game.clock - c0) * 0.7) / sec * all;
+    while (i < text.length && t <= k) { t += one(text[i]); show(++i); }
+    return k >= all;
+  }, run);
 }
 const voice = (who) => (who ? audio.blip(false, -0.45, 0.6, 1.7) : audio.blip(game.st.attitude >= 70, game.pan, 1 - game.shownDist / 100));
 
@@ -247,7 +256,7 @@ async function notice(run) {
   clearLines(); hint(NOTICE.thought, 4); game.halt = false; game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(game.st.used);
   await wait(2.4, run);
 }
-const calm = () => { Object.assign(game, { halt: false, clasp: false, lampOut: false, focus: 0 }); $('dark').classList.remove('on'); $('note').classList.remove('on'); };
+const calm = () => { audio.hushVoice(); Object.assign(game, { halt: false, clasp: false, lampOut: false, focus: 0 }); $('dark').classList.remove('on'); $('note').classList.remove('on'); };
 
 // 商店街の入口。店の人は、2人に「おかえり」と言う
 async function greet(run) {
@@ -351,9 +360,9 @@ async function act(labels, run) {
   audio.tick(); homeText();
   return picked;
 }
-async function hisLine(text, run) {
-  game.home.talking = true;
-  for (let i = 1; i <= text.length; i++) { homeText('「' + text.slice(0, i) + (i === text.length ? '」' : ''), 'say'); if (i % 2) audio.blip(false, 0, 0.6); await wait(/[、。…?!]/.test(text[i - 1]) ? 0.22 : 0.065, run); }
+async function hisLine(text, run, far = 0) {
+  game.home.talking = true; const sec = audio.speak(text, { far });
+  await typing(text, sec, 0.22, 0.065, (i) => { homeText('「' + text.slice(0, i) + (i === text.length ? '」' : ''), 'say'); if (i % 2 && !sec) audio.blip(false, 0, 0.6); }, run);
   game.home.talking = false; await wait(1.5, run);
 }
 async function atHome(id, run) {
@@ -387,7 +396,7 @@ async function atHome(id, run) {
   let reply;
   if (await act(['ドアを開ける', 'ドアを押さえる'], run)) {
     reply = 'shut'; audio.thump(0.3); await wait(1.2, run);
-    await hisLine('……うん。開けなくて、いいよ', run); await hisLine('また明日、駅で待ってる', run);
+    await hisLine('……うん。開けなくて、いいよ', run, 1); await hisLine('また明日、駅で待ってる', run, 1);
   } else {
     audio.open(); h.view = 'him'; await slide('door', 1, 1.3); await wait(0.5, run);
     h.bow = 0; h.gazeY = 0; h.face = { smile: 0.45, squint: 0.2, brow: 0.35 }; await wait(0.7, run); // うつむいていて、こちらに気づく
@@ -414,7 +423,7 @@ async function atHome(id, run) {
   homeText(); await wait(0.6, run);
   $('fade').classList.add('on'); await wait(1.8, run);
   homeText('翌日。十九時すぎ。', 'mid'); await wait(2.4, run);
-  homeText('「……あれ? 久しぶり!」', 'mid big'); for (let k = 0; k < 6; k++) { audio.blip(false, 0.3, 0.6); await wait(0.12, run); }
+  homeText('「……あれ? 久しぶり!」', 'mid big'); if (!audio.speak('……あれ? 久しぶり!')) for (let k = 0; k < 6; k++) { audio.blip(false, 0.3, 0.6); await wait(0.12, run); }
   await wait(2.6, run);
   store.set(HOME_KEY, true); leaveHome();
   return reply;
