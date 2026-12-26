@@ -117,5 +117,5 @@ export function makeHome({ scene, camera, stranger, faceLight, fill, lights, hem
   // 街へ戻る前に、共用の明かりと人物を元に戻す
   const FILL = fill.intensity, MOON = moon.intensity;
   function leave() { if (!g.visible) return; g.visible = false; stranger.group.visible = true; fill.intensity = FILL; moon.intensity = MOON; stranger.head.rotation.set(0, 0, 0); }
-  return { prepare, update, leave };
+  return { prepare, update, leave, show: (on) => { g.visible = on; } };
 }

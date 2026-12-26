@@ -1,5 +1,5 @@
 // 進行と画面。判定は logic.js、描画は world.js に任せる。
-import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
+import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, REMINDER, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
 import { createState, pickVariant, applyChoice, pickFarewell, tick, tryRun, tooClose, hesitate, chaseLine, atFork, applyFork, currentNode, canRun } from './logic.js';
 import { createWorld, PATH_LENGTH, ZONE_START, zoneAt, setRoute } from './world.js';
 import { createAudio } from './audio.js';
@@ -8,7 +8,7 @@ import { cadence } from './figure.js';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const STORE_KEY = 'shiriai.endings';
-const WALK_KEY = 'shiriai.walk', PLAYS_KEY = 'shiriai.plays', REPLY_KEY = 'shiriai.reply';
+const WALK_KEY = 'shiriai.walk.2', PLAYS_KEY = 'shiriai.plays', REPLY_KEY = 'shiriai.reply';
 const START_S = 40; // 約4分で終わるよう、大通りの途中から始める
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存なしで続ける */ } } };
 
@@ -116,6 +116,7 @@ async function conversation(run) {
       if (st.nodeIdx === GREET.before && !st.greeted) { st.greeted = true; await greet(run); }
       const node = currentNode(st);
       if (!node) return;
+      if (node.id === REMINDER.before && !st.seenNote) { st.seenNote = true; await reminder(run); }
       if (node.id === BLACKOUT.before && !st.seenDark) { st.seenDark = true; await blackout(run); }
       if (node.id === NOTICE.before && !st.seenNotice) { st.seenNotice = true; await notice(run); }
       const at = ZONE_START[node.zone] + node.at * ZONES[node.zone].length;
@@ -197,21 +198,35 @@ async function passBy(run) {
 const at = (z, k) => ZONE_START[z] + k * ZONES[z].length;
 const again = () => game.st.alts.length > 0;
 
+// 知らないうちに、自分が登録していたリマインダー
+async function reminder(run) {
+  await wait(0.6, run);
+  audio.phone(); audio.hush(7);
+  $('note-text').textContent = (again() && REMINDER.again[store.get(REPLY_KEY, '')]) || REMINDER.text;
+  $('note').classList.add('on');
+  await wait(2.6, run); hint(REMINDER.thought, 3.6);
+  await wait(2.4, run);
+  $('note').classList.remove('on'); game.lookTarget = 0.7;
+  await say(REMINDER.line, run);
+  await wait(0.9, run);
+  clearLines(); game.lookTarget = 0;
+}
+
 // 小道で、明かりが消える。戻った時には、彼がすぐ隣にいる。つかんでいるのは、自分の手
 async function blackout(run) {
   await until(() => game.s >= at(1, BLACKOUT.at), run);
   const lamp = (on) => $('dark').classList.toggle('on', !on);
-  game.halt = true; game.lookTarget = 0; audio.click(); lamp(false); await wait(0.09, run); lamp(true); await wait(0.22, run);
-  audio.click(); lamp(false); audio.hush(11);
+  game.halt = true; game.lookTarget = 0; audio.click(false); lamp(false); await wait(0.09, run); lamp(true); await wait(0.22, run);
+  audio.lampOff(); game.lampOut = true; lamp(false); audio.hush(11);
   await wait(1.3, run); hint(BLACKOUT.dark, 2.2);
   await wait(2.6, run);
   for (let k = 0; k < 3; k++) { audio.step(0.12 + k * 0.07, 0.5 - k * 0.12, true, 0.4 - k * 0.15); await wait(0.75, run); }
   game.clasp = true;
   await wait(1.3, run);
   await say(again() ? BLACKOUT.again : BLACKOUT.text, run);
-  game.look = game.lookTarget = 1; game.gaze = 1; game.revealHold = 3.4;
+  audio.cloth(); game.look = game.lookTarget = 1; game.gaze = 1; game.revealHold = 3.4;
   await wait(1.2, run);
-  clearLines(); audio.click(); lamp(true); await wait(0.07, run); lamp(false); await wait(0.13, run); lamp(true);
+  clearLines(); audio.click(); lamp(true); await wait(0.07, run); lamp(false); await wait(0.13, run); lamp(true); game.lampOut = false; audio.unhush();
   await wait(1.5, run);
   hint(BLACKOUT.thought, 4.2);
   await wait(3, run);
@@ -232,7 +247,7 @@ async function notice(run) {
   clearLines(); hint(NOTICE.thought, 4); game.halt = false; game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(game.st.used);
   await wait(2.4, run);
 }
-const calm = () => { Object.assign(game, { halt: false, clasp: false, focus: 0 }); $('dark').classList.remove('on'); };
+const calm = () => { Object.assign(game, { halt: false, clasp: false, lampOut: false, focus: 0 }); $('dark').classList.remove('on'); $('note').classList.remove('on'); };
 
 // 商店街の入口。店の人は、2人に「おかえり」と言う
 async function greet(run) {
@@ -349,7 +364,7 @@ async function atHome(id, run) {
   $('home').classList.add('on');
   game.phase = 'home'; audio.hush(90);
   for (const t of ENDINGS[id].pre) { homeText(t, 'mid'); await wait(2.6, run); }
-  homeText(); audio.thump(); await wait(0.5, run); audio.click();
+  homeText(); audio.thump(); await wait(0.7, run); audio.lock();
   await world.prepareHome(store.get(REPLY_KEY, null));
   $('fade').classList.remove('on');
   await wait(1.6, run);
@@ -367,14 +382,14 @@ async function atHome(id, run) {
   for (let k = 0; k < 6; k++) { audio.step(0.05 + k * 0.045, 0, true, 0.9 - k * 0.11); await wait(0.6, run); }
   h.view = 'door'; await wait(1.5, run);
   homeText('足音が、ドアの前で止まった。'); audio.keys(); await wait(1.6, run);
-  audio.keys(); await wait(0.6, run); audio.click(); await slide('lock', 0, 0.35);
+  audio.keys(); await wait(0.6, run); audio.unlock(); await slide('lock', 0, 0.35);
   homeText('外から、鍵が開いた。');
   let reply;
   if (await act(['ドアを開ける', 'ドアを押さえる'], run)) {
     reply = 'shut'; audio.thump(0.3); await wait(1.2, run);
     await hisLine('……うん。開けなくて、いいよ', run); await hisLine('また明日、駅で待ってる', run);
   } else {
-    audio.thump(0.5); h.view = 'him'; await slide('door', 1, 1.3); await wait(0.5, run);
+    audio.open(); h.view = 'him'; await slide('door', 1, 1.3); await wait(0.5, run);
     h.bow = 0; h.gazeY = 0; h.face = { smile: 0.45, squint: 0.2, brow: 0.35 }; await wait(0.7, run); // うつむいていて、こちらに気づく
     await hisLine('……ただいま', run);
     if (game.st.leaked.includes('livesAlone')) await hisLine('一人暮らしって言われるの、毎回ちょっと効くなあ', run);
@@ -543,6 +558,7 @@ const atCorner = () => !game.st.route && !game.flee && Math.abs(game.s - FORK.st
 let last = performance.now();
 function frame(now) {
   if (game.paused) { last = now; requestAnimationFrame(frame); return; }
+  if (game.phase !== 'result') world.adapt(now - last);
   const dt = Math.min(0.05, (now - last) / 1000) * (game.timeScale || 1); last = now;
   const st = game.st;
   game.clock += dt;
@@ -603,7 +619,8 @@ function frame(now) {
   // 機嫌が悪くなると、ときどき歩調が乱れる
   if (playing && moving && game.unease > 0.4 && (game.stutter -= dt) <= 0) { game.stutter = 5 + Math.random() * 6; game.extraStep = 0.16; }
   const zoneNow = zoneIdx();
-  audio.frame(dt, { crowd: game.phase === 'home' || game.phase === 'result' ? 0 : ZONES[zoneNow].crowd, attitude: st.attitude, zone: game.phase === 'play' ? zoneNow : -1,
+  const buzzing = playing && zoneNow === 1 && !game.lampOut ? Math.exp(-(((game.s - ZONE_START[1] - 40) / 9) ** 2)) : 0; // 切れかけの街灯
+  audio.frame(dt, { lamp: buzzing, room: game.phase === 'home' && !!game.home && !$('fade').classList.contains('on'), crowd: game.phase === 'home' || game.phase === 'result' ? 0 : ZONES[zoneNow].crowd, attitude: st.attitude, zone: game.phase === 'play' ? zoneNow : -1,
     near: game.phase === 'play' ? (game.chase ? 0.45 : Math.max(0, (38 - game.shownDist) / 38)) : 0 });
 
   // 表情。はじめは普通に感じのいい人。漏らした情報を使い始めてから、口は笑ったまま目だけが開いていく。
@@ -656,6 +673,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+world.warm();
+const readyMs = Math.round(performance.now());
+if (new URLSearchParams(location.search).has('fps')) { // 実機で重さを見るための表示
+  const el = document.createElement('div'); el.id = 'fps'; document.body.appendChild(el); let low = 999;
+  setInterval(() => { const q = world.stats(); if (q.fps && game.phase === 'play') low = Math.min(low, q.fps); el.textContent = `読込 ${(readyMs / 1000).toFixed(1)}秒 / 毎秒 ${q.fps}コマ（最低 ${low === 999 ? '-' : low}）/ 画質 ${q.ratio}`; }, 500);
+}
 $('start').disabled = false; $('start').textContent = '歩きだす'; $('title').classList.remove('wait');
 { // 前回、途中で閉じていたら続きから歩ける
   const w = store.get(WALK_KEY, null);

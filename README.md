@@ -16,7 +16,8 @@ python3 -m http.server 8000
 - `js/data.js` 台詞と数値
 - `js/logic.js` 判定
 - `js/world.js` / `js/figure.js` 街と人物の描画
-- `js/audio.js` 音の合成
+- `js/audio.js` 音（録音は `sound/`、声や残響は合成）
+- URLの末尾に `?fps` を付けると、読込時間・毎秒のコマ数・画質を表示
 - `test/rules.test.mjs` ルールの確認: `node test/rules.test.mjs`
 
 素材の出典は [CREDITS.md](CREDITS.md) にあります。

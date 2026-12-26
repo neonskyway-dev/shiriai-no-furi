@@ -83,29 +83,7 @@ export const NODES = [
     },
   },
   {
-    id: 'm2', zone: 0, at: 0.59, timeLimit: 8,
-    variants: [{ uses: [], text: '駅前、昔とだいぶ変わったよね' }],
-    choices: [
-      { type: 'agree',   text: 'そうですね。前は、もっと静かでした', d: -3, reply: 'だよね。俺、あの頃のほうが好きだったな' },
-      { type: 'deflect', text: '今日は、人が多いですね', reply: 'ほんと。昔はこんなじゃなかったのにね' },
-      { type: 'deny',    text: 'いえ、たぶん人違いだと思います', reply: '人違い? はは、ごめん、急に声かけたからね' },
-      { type: 'callout', callout: 'weak', text: '「あの、すみません」（前を歩く人に）',
-        reply: 'あ、道? 俺も分かるよ、このへんなら' },
-    ],
-    alt: { // 2回目以降の別の会話
-      variants: [
-        { uses: [], text: 'この通り、前はもっと暗かったよね' },
-      ],
-      choices: [
-        { type: 'agree', text: 'そうでしたね。明かり、増えましたよね', d: -3, reply: 'うん。明るいと、安心だよね' },
-        { type: 'deflect', text: '車、多いですね', reply: 'この時間はね。危ないから、内側歩きなよ' },
-        { type: 'deny', text: 'どこかで、お会いしましたっけ', reply: '会ってるよ。……ゆっくり思い出せばいい' },
-        { type: 'callout', callout: 'weak', text: '「すみません、駅はどっちですか」（前の人に）', reply: '駅? 今、来た方だよ' },
-      ],
-    },
-  },
-  {
-    id: 'm3', zone: 0, at: 0.73, timeLimit: 8,
+    id: 'm3', zone: 0, at: 0.68, timeLimit: 8,
     variants: [{ uses: [], text: 'ごめん、ど忘れ。……名前、なんて呼んでたっけ' }],
     choices: [
       { type: 'agree',   text: '佐伯ですよ。忘れないでください', leaks: ['name'],
@@ -364,6 +342,13 @@ export const NUDGES = {
 
 // 大通りで初めて助けを求めた時。向こうは、2人を見慣れている。
 export const PASSERBY = { text: 'あら、こんばんは。今日も、お二人?', stranger: 'はは。そうなんです', thought: '……今日も?' };
+
+// 出会ってすぐ、手の中のスマホが震える。登録したのは、昨日の自分
+export const REMINDER = {
+  before: 'm3', text: '隣の人は、大丈夫。', thought: '自分の登録。……こんなの、入れた?',
+  again: { welcome: 'きのうは、おかえりと言えた。', who: 'きょうは、「おかえり」と言う。', shut: 'きょうは、ドアを開ける。' },
+  line: '……通知? 見なくて、大丈夫?',
+};
 
 // 小道の途中で、街灯が消える。初回は怖く、真相を知ると、体だけが彼を覚えていたと分かる
 export const BLACKOUT = { before: 'a3', at: 0.6, dark: '街灯が、消えた。', text: '……大丈夫。ここにいるよ', again: '……大丈夫。ここにいるよ。いつも', thought: '気づくと、彼の袖をつかんでいた。……自分から?' };

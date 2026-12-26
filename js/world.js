@@ -210,7 +210,8 @@ export async function createWorld(canvas, onProgress) {
 
   await loadPeople(onProgress);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  const sharp = Math.min(window.devicePixelRatio || 1, 1.75); let ratio = sharp;
+  renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   const scene = new THREE.Scene();
@@ -575,6 +576,23 @@ export async function createWorld(canvas, onProgress) {
   st.focus = 0;
 
   const home = makeHome({ scene, camera, stranger, faceLight, fill, lights, hemi, moon: moon });
+  // 1秒ごとに速さを見て、重ければ画質を一段ずつ下げる（上げ直しはしない。行き来すると画面がちらつくため）
+  const pace = { n: 0, t: 0, slow: 0, fps: 0 };
+  function adapt(ms) {
+    if (ms > 250) return; // 画面を離れていた時など
+    pace.n++; pace.t += ms;
+    if (pace.t < 1000) return;
+    pace.fps = 1000 * pace.n / pace.t; pace.n = pace.t = 0;
+    const set = (r) => { ratio = r; renderer.setPixelRatio(r); resize(); };
+    if (pace.was) { // 下げても速くならないなら、原因は画質ではない（省電力の30コマ固定など）。戻して、もう触らない
+      const was = pace.was; if (++pace.wait < 2) return;
+      pace.was = 0; if (pace.fps < was.fps * 1.1) { pace.stop = true; set(was.ratio); return; }
+    }
+    pace.slow = pace.fps < 40 ? pace.slow + 1 : 0;
+    if (!pace.stop && pace.slow >= 2 && ratio > 0.75) { pace.slow = pace.wait = 0; pace.was = { fps: pace.fps, ratio }; set(Math.max(0.75, ratio * 0.8)); }
+  }
+  // 途中で引っかからないよう、結末の部屋の描画も先に準備する
+  function warm() { home.show(true); renderer.compile(scene, camera); home.show(false); }
   function updateHome(dt, v) { home.update(dt, v, canvas.clientWidth / canvas.clientHeight); renderer.render(scene, camera); }
 
   function update(dt, v) {
@@ -763,5 +781,5 @@ export async function createWorld(canvas, onProgress) {
   resize();
   // 店の人が後ろになる時は、少し先に立ち直させる（こちらは彼のほうを向いていて見えない）
   const meetClerk = (at) => { if (at == null) { clerk.group.position.z = -124; return; } const z = -90 - (at - ZONE_START[2]); if (clerk.group.position.z > z - 2.5) clerk.group.position.z = z - 5; };
-  return { updateHome, prepareHome: home.prepare, meetClerk, update, resize, ZONES };
+  return { adapt, warm, stats: () => ({ fps: Math.round(pace.fps), ratio: +ratio.toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls }), updateHome, prepareHome: home.prepare, meetClerk, update, resize, ZONES };
 }

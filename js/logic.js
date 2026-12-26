@@ -9,7 +9,7 @@ export function createState(varied = false, all = false) {
     distance: T.startDistance, attitude: T.startAttitude,
     drain: 0, agreeStreak: 0, deflectStreak: 0,
     alts: varied ? NODES.filter((n) => n.alt && (all || n.id === 'm1' || Math.random() < 0.6)).map((n) => n.id) : [],
-    leaked: [], used: 0, passed: false, greeted: false, covered: 0, held: [], exploited: [], agreed: 0, chases: 0, nudges: 0, route: null, showedHome: false, first: false, seenDark: false, seenNotice: false, nodeIdx: 0, coldRead: false,
+    leaked: [], used: 0, passed: false, greeted: false, covered: 0, held: [], exploited: [], agreed: 0, chases: 0, nudges: 0, route: null, showedHome: false, first: false, seenDark: false, seenNote: false, seenNotice: false, nodeIdx: 0, coldRead: false,
   };
 }
 

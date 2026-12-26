@@ -24,11 +24,14 @@ export async function loadKit(name, onDone = () => {}) {
   const s = atob(data), u8 = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
   const buf = u8.buffer;
+  // 差分と上位/下位バイト分けを戻す（tools/pack_people.mjs と対）
+  const u16 = ([o, n], s) => { const a = new Uint16Array(n); for (let c = 0, w = 0; c < s; c++) for (let i = c, p = 0; i < n; i += s, w++) { const z = (u8[o + w] << 8) | u8[o + n + w]; p = (p + (z & 1 ? -((z + 1) >> 1) : z >> 1)) & 65535; a[i] = p; } return a; };
+  const real = (q, s) => { const a = u16(q, s), f = new Float32Array(a.length); for (let i = 0; i < f.length; i++) f[i] = q[2][i % s] + a[i] * q[3][i % s]; return f; };
   const parts = await Promise.all(meta.parts.map(async (p) => {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, ...p.pos), 3));
+    g.setAttribute('position', new THREE.BufferAttribute(real(p.pos, 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, ...p.nor), 3, true));
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buf, ...p.uv), 2));
+    g.setAttribute('uv', new THREE.BufferAttribute(real(p.uv, 2), 2));
     const ao = new Uint8Array(buf, ...p.ao), col = new Float32Array(ao.length * 3);
     for (let i = 0; i < ao.length; i++) {
       const a = p.kind === 'eye' ? 1 : p.kind === 'teeth' ? 0.45 + 0.4 * ao[i] / 255 : ['lash', 'brow'].includes(p.kind) ? 1 : Math.pow(ao[i] / 255, 1.15);
@@ -39,13 +42,13 @@ export async function loadKit(name, onDone = () => {}) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(buf, ...p.ji), 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, ...p.jw), 4, true));
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, ...p.idx), 1));
+    g.setIndex(new THREE.BufferAttribute(u16(p.idx, 3), 1));
     const names = Object.keys(p.morph);
     if (names.length) {
       g.morphTargetsRelative = true;
-      const dec = (A, r, k) => { const q = new A(buf, ...r), f = new Float32Array(q.length); for (let i = 0; i < f.length; i++) f[i] = q[i] * k; return new THREE.BufferAttribute(f, 3); };
-      g.morphAttributes.position = names.map((n) => dec(Int16Array, p.morph[n][0], 1e-5));
-      g.morphAttributes.normal = names.map((n) => dec(Int8Array, p.morph[n][1], 1 / 63));
+      const dec = (q, k) => { const f = new Float32Array(q.length); for (let i = 0; i < f.length; i++) f[i] = q[i] * k; return new THREE.BufferAttribute(f, 3); };
+      g.morphAttributes.position = names.map((n) => dec(new Int16Array(u16(p.morph[n][0], 3).buffer), 1e-5));
+      g.morphAttributes.normal = names.map((n) => dec(new Int8Array(buf, ...p.morph[n][1]), 1 / 63));
     }
     const [map, bump] = await Promise.all([texture(p.tex), p.bump ? texture(p.bump, false) : null]);
     return { kind: p.kind, g, names, map, bump };

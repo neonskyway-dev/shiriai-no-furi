@@ -1,5 +1,11 @@
 # 素材
 
-- 人物の体・顔・表情・服・髪・靴: MakeHuman チームの素材 (CC0)。変換済みデータは vrm-avatar-maker (github.com/ffunch/vrm-avatar-maker) 同梱の CC0 アセットから取得し、`tools/build_people.py` で本作用に組み立て。
+- 人物の体・顔・表情・服・髪・靴: MakeHuman チームの素材 (CC0)。変換済みデータは vrm-avatar-maker (github.com/ffunch/vrm-avatar-maker) 同梱の CC0 アセットから取得し、`tools/build_people.py` で本作用に組み立て、`tools/pack_people.mjs` で軽量化。
 - three.js r160: MIT License
-- 街・小物・効果音: 本作のために生成
+- 効果音の録音 `sound/`（すべて CC0、OpenGameArt.org で配布。切り出しと音量調整をして使用）
+  - 足音: Fantozzi's Footsteps (Grass/Sand & Stone)
+  - ドアの開閉: Door Open, Door Close Set
+  - 錠: Door Lock Sounds ／ 鍵: 100 CC0 SFX #2
+  - 照明のスイッチ: Light Switch Turn On And Off SFX
+  - 道路: High traffic road sounds
+- 街・小物、声・心音・残響などの合成音: 本作のために生成
