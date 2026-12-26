@@ -1,5 +1,5 @@
 // 進行と画面。判定は logic.js、描画は world.js に任せる。
-import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, REMINDER, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
+import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, HOMECOMING, REMINDER, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
 import { createState, pickVariant, applyChoice, pickFarewell, tick, tryRun, tooClose, hesitate, chaseLine, atFork, applyFork, currentNode, canRun } from './logic.js';
 import { createWorld, PATH_LENGTH, ZONE_START, zoneAt, setRoute } from './world.js';
 import { createAudio } from './audio.js';
@@ -408,6 +408,7 @@ async function atHome(id, run) {
     h.bow = 0; h.gazeY = 0; h.face = { smile: 0.45, squint: 0.2, brow: 0.35 }; await wait(0.7, run); // うつむいていて、こちらに気づく
     await hisLine('……ただいま', run);
     if (game.st.leaked.includes('livesAlone')) await hisLine('一人暮らしって言われるの、毎回ちょっと効くなあ', run);
+    await hisLine(HOMECOMING[id], run);
     if (await act(['おかえり', '……どちら様ですか'], run)) {
       // 笑顔が抜けて、目を落とす。それから、他人用の笑顔をつくり直す
       reply = 'who'; h.close = 0.7; h.face = { smile: 0, brow: 0.5, wide: 0.2 }; await wait(1.3, run);
