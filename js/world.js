@@ -565,14 +565,17 @@ export async function createWorld(canvas, onProgress) {
   const tmpC = new THREE.Color(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
 
   // 商店街の立て看板
+  let setSign; // 真相を知っているかで、看板の文を替える
   const sign = new THREE.Group(), signS = ZONE_START[2] + NOTICE.sign * ZONES[2].length;
   { const q = pathAt(signS); sign.position.set(q.x + q.dz * 1.05, 0, q.z - q.dx * 1.05); sign.rotation.y = Math.atan2(-q.dx, -q.dz) + 0.32; scene.add(sign);
     const wood = lam('#5b4028'), leg = (x, z, rx) => { const b = new THREE.Mesh(unit, wood); b.scale.set(0.035, 1.5, 0.035); b.position.set(x, 0.74, z); b.rotation.x = rx; sign.add(b); };
     for (const x of [-0.31, 0.31]) { leg(x, 0, 0); leg(x, -0.22, 0.28); }
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.86), new THREE.MeshBasicMaterial({ map: canvasTex(600, 860, (g, w, h) => {
+    const board = (lines) => canvasTex(600, 860, (g, w, h) => {
       g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a2f28'; g.lineWidth = 8; g.strokeRect(20, 20, w - 40, h - 40); g.textAlign = 'center';
-      NOTICE.lines.forEach((t, i) => { const top = i === 0, last = i === NOTICE.lines.length - 1; g.fillStyle = top ? '#8a2f28' : '#26242a'; g.font = `700 ${top ? 74 : last ? 32 : i === 2 || i === 3 ? 56 : 44}px ${FONT}`; g.fillText(t, w / 2, top ? 128 : 144 + i * 90 - (last ? 4 : 0)); });
-    }), color: '#c9c0ae' })); face.position.set(0, 1.18, 0.025); sign.add(face);
+      lines.forEach((t, i) => { const top = i === 0, last = i === lines.length - 1; g.fillStyle = top ? '#8a2f28' : '#26242a'; g.font = `700 ${top ? 74 : last ? 32 : i === 2 || i === 3 ? 56 : 44}px ${FONT}`; g.fillText(t, w / 2, top ? 128 : 144 + i * 90 - (last ? 4 : 0)); });
+    });
+    const maps = [board(NOTICE.first), board(NOTICE.lines)], face = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.86), new THREE.MeshBasicMaterial({ map: maps[0], color: '#c9c0ae' }));
+    setSign = (known) => { face.material.map = maps[+!!known]; }; face.position.set(0, 1.18, 0.025); sign.add(face);
     const back = new THREE.Mesh(unit, wood); back.scale.set(0.66, 0.92, 0.02); back.position.set(0, 1.18, 0.005); sign.add(back); }
   st.focus = 0;
 
@@ -782,5 +785,5 @@ export async function createWorld(canvas, onProgress) {
   resize();
   // 店の人が後ろになる時は、少し先に立ち直させる（こちらは彼のほうを向いていて見えない）
   const meetClerk = (at) => { if (at == null) { clerk.group.position.z = -124; return; } const z = -90 - (at - ZONE_START[2]); if (clerk.group.position.z > z - 2.5) clerk.group.position.z = z - 5; };
-  return { adapt, warm, stats: () => ({ fps: Math.round(pace.fps), ratio: +ratio.toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls }), updateHome, prepareHome: home.prepare, noticeHome: home.notice, meetClerk, update, resize, ZONES };
+  return { setSign, adapt, warm, stats: () => ({ fps: Math.round(pace.fps), ratio: +ratio.toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls }), updateHome, prepareHome: home.prepare, noticeHome: home.notice, meetClerk, update, resize, ZONES };
 }

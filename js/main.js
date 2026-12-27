@@ -286,9 +286,9 @@ async function notice(run) {
   await wait(5.4, run);
   game.focus = 0; game.lookTarget = 1; game.gaze = 1;
   await wait(1, run);
-  await say(again() ? NOTICE.again : NOTICE.text, run);
+  const known = store.get(HOME_KEY, false); await say(known ? NOTICE.again : NOTICE.text, run);
   await wait(1.2, run);
-  clearLines(); hint(NOTICE.thought, 4); game.halt = false; game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(game.st.used);
+  clearLines(); hint(known ? NOTICE.thought : NOTICE.firstThought, 4); game.halt = false; game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(game.st.used);
   await wait(2.4, run);
 }
 const calm = () => { audio.hushVoice(); audio.still(false); Object.assign(game, { stare: '', halt: false, clasp: false, meet: 0, lampOut: false, focus: 0 }); $('dark').classList.remove('on'); $('note').classList.remove('on'); };
@@ -528,6 +528,7 @@ function startGame(saved) {
   const plays = Math.max(store.get(PLAYS_KEY, 0), store.get(STORE_KEY, []).length);
   game.st = saved?.st ? Object.assign(createState(), saved.st) : createState(plays > 0, plays === 1);
   if (!saved?.st) game.st.first = !plays;
+  world.setSign(store.get(HOME_KEY, false));
   game.walk = { cps: saved?.cps || [], done: false }; store.set(WALK_KEY, game.walk); openSettings(false);
   game.s = saved?.s ?? START_S;
   Object.assign(game, { phase: 'play', mode: 'walk', lookTarget: 0, gaze: 0.35, lampDim: 1, shownDist: game.st.distance, runHold: 0, zone: -1, userYaw: 0, userPitch: 0 });
