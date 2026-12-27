@@ -108,7 +108,6 @@ function choose(variant, limit, run) {
 }
 // いまの会話と次の会話、途中で挟まるかもしれない台詞
 const linesOf = (n) => { const r = (x) => (Array.isArray(x) ? x : [x]).map((y) => (typeof y === 'string' ? y : y?.text)); return !n ? [] : [n, ...n.variants].flatMap((v) => [v.text, ...(v.choices || []).flatMap((c) => r(c.reply))]).filter(Boolean); };
-const HOME_VOICES = ['……ただいま', '……あ、すみません。部屋、間違えました', '……うん', 'それだけで、いい', '……うん。開けなくて、いいよ', 'また明日、駅で待ってる', '……あれ? 久しぶり!'];
 function preload(st) {
   const i = st.nodeIdx, near = [i, i + 1, ...(atFork(st) ? [FORK.detourNode] : [])].map((k) => currentNode({ ...st, nodeIdx: k })), zone = NODES[Math.min(i, NODES.length - 1)].zone;
   audio.want([...near.flatMap(linesOf), ...NUDGES.early, ...NUDGES.later, ...DEFLECT_WARN, '……聞いてる?', ...CHASE_LINES, ...st.leaked.map((f) => HOLD[f]),
@@ -346,7 +345,7 @@ async function finish(id, fled = false) {
   if (game.phase !== 'play') return;
   calm(); game.phase = 'ending'; game.flee = fled; game.chase = false; game.pair = null; game.talking = false;
   const run = ++game.run;
-  pumpWaits(); closeChoices(); audio.want([...FAREWELL.map((f) => f.text), ...HOME_VOICES, HOMECOMING[id], ...game.st.leaked.map((f) => RECALL[f]).filter(Boolean), RECALL_NONE]);
+  pumpWaits(); closeChoices(); audio.want(FAREWELL.map((f) => f.text));
   $('hud').classList.add('off');
   let quote = null;
   try {
@@ -395,11 +394,10 @@ async function act(labels, run) {
   audio.tick(); homeText();
   return picked;
 }
-const ENOUGH = [1.35, 1.99]; // 声の中で、言葉が詰まる秒と、「いい」が出る秒（sound/v_enough.mp3 に合わせる）
-async function hisLine(text, run, far = 0) {
-  // 声があるのは「それだけで、いい」だけ。ほかは文字と間だけで見せる
-  const h = game.home, sec = audio.speak(text, { far });
-  await typing(text, sec, sec ? 0.4 : 0.3, sec ? 0.1 : 0.085, (i) => { homeText(text, 'say', i); h.talking = sec ? audio.voicing() : /[ぁ-んァ-ヶ一-龠]/.test(text[i - 1]); }, run, () => { if (sec) h.talking = audio.voicing(); return true; });
+// 玄関の彼に、声はない。文字と、口の動きと、間だけで見せる
+async function hisLine(text, run, stop = 0.3, step = 0.085) {
+  const h = game.home;
+  await typing(text, 0, stop, step, (i) => { homeText(text, 'say', i); h.talking = /[ぁ-んァ-ヶ一-龠]/.test(text[i - 1]); }, run);
   h.talking = false; await wait(1.5, run);
 }
 async function atHome(id, run) {
@@ -443,7 +441,7 @@ async function atHome(id, run) {
   let reply;
   if (await act(['ドアを開ける', 'ドアを押さえる'], run)) {
     reply = 'shut'; audio.thump(0.3); await wait(1.2, run);
-    await hisLine('……うん。開けなくて、いいよ', run, 1); await hisLine('また明日、駅で待ってる', run, 1);
+    await hisLine('……うん。開けなくて、いいよ', run); await hisLine('また明日、駅で待ってる', run);
   } else {
     audio.open(); h.view = 'him'; await slide('door', 1, 1.3); await wait(0.5, run);
     h.bow = 0; h.gazeY = 0; h.face = { smile: 0.45, squint: 0.2, brow: 0.35 }; await wait(0.7, run); // うつむいていて、こちらに気づく
@@ -467,19 +465,19 @@ async function atHome(id, run) {
       h.bow = 0.02; h.gazeY = 0; h.sigh = 0; h.face = { smile: 0.4, squint: 0.4, brow: 1, press: 0.35, frown: 0.15 }; await wait(1.1, run);
       await hisLine('……うん', run);
       h.step = 1; h.tremble = 0.4; h.face = { smile: 0.55, squint: 0.6, brow: 1, frown: 0.12 }; await wait(1.6, run);
-      // 「それだけで」で言葉が詰まり、口を結んでこらえ、「いい」で笑う
+      // 「それだけで」で文字が止まり、口を結んでこらえ、「いい」で笑う
       const choke = (async () => {
-        await wait(ENOUGH[0], run); h.tremble = 1; h.sigh = 0.6; h.gazeY = -0.12; h.face = { smile: 0.2, squint: 0.55, brow: 1, press: 0.85, frown: 0.3 };
-        await wait(ENOUGH[1] - ENOUGH[0] - 0.12, run); h.tremble = 0.5; h.sigh = 0; h.gazeY = 0; h.face = { smile: 0.75, squint: 0.8, brow: 1, frown: 0.12 };
+        await wait(0.85, run); h.tremble = 1; h.sigh = 0.6; h.gazeY = -0.12; h.face = { smile: 0.2, squint: 0.55, brow: 1, press: 0.85, frown: 0.3 };
+        await wait(1.4, run); h.tremble = 0.5; h.sigh = 0; h.gazeY = 0; h.face = { smile: 0.75, squint: 0.8, brow: 1, frown: 0.12 };
       })();
-      await Promise.all([hisLine('それだけで、いい', run), choke]); await wait(1.2, run);
+      await Promise.all([hisLine('それだけで、いい', run, 1.6, 0.16), choke]); await wait(1.2, run);
     }
   }
   homeText(); await wait(0.6, run);
   $('fade').classList.add('on'); await wait(1.8, run);
   homeText('翌日。十九時すぎ。', 'mid'); await wait(2.4, run);
-  homeText('「……あれ? 久しぶり!」', 'mid big'); if (!audio.speak('……あれ? 久しぶり!')) for (let k = 0; k < 6; k++) { audio.blip(false, 0.3, 0.6); await wait(0.12, run); }
-  await wait(3.8, run);
+  homeText('「……あれ? 久しぶり!」', 'mid big');
+  await wait(3.2, run);
   store.set(HOME_KEY, true); leaveHome();
   return reply;
 }
