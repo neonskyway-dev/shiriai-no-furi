@@ -395,6 +395,7 @@ async function act(labels, run) {
   audio.tick(); homeText();
   return picked;
 }
+const ENOUGH = [1.35, 1.99]; // 声の中で、言葉が詰まる秒と、「いい」が出る秒（sound/v_enough.mp3 に合わせる）
 async function hisLine(text, run, far = 0) {
   // 声があるのは「それだけで、いい」だけ。ほかは文字と間だけで見せる
   const h = game.home, sec = audio.speak(text, { far });
@@ -465,15 +466,20 @@ async function atHome(id, run) {
       h.still = false; h.gazeY = -0.35; h.bow = 0.3; h.sigh = 1; h.tremble = 1; h.face = { smile: 0.1, brow: 1, press: 0.8, shut: true }; await wait(2.4, run);
       h.bow = 0.02; h.gazeY = 0; h.sigh = 0; h.face = { smile: 0.4, squint: 0.4, brow: 1, press: 0.35, frown: 0.15 }; await wait(1.1, run);
       await hisLine('……うん', run);
-      h.step = 1; h.tremble = 0.4; h.face = { smile: 0.7, squint: 0.75, brow: 1, frown: 0.12 }; await wait(1, run);
-      await hisLine('それだけで、いい', run); await wait(0.8, run);
+      h.step = 1; h.tremble = 0.4; h.face = { smile: 0.55, squint: 0.6, brow: 1, frown: 0.12 }; await wait(1.6, run);
+      // 「それだけで」で言葉が詰まり、口を結んでこらえ、「いい」で笑う
+      const choke = (async () => {
+        await wait(ENOUGH[0], run); h.tremble = 1; h.sigh = 0.6; h.gazeY = -0.12; h.face = { smile: 0.2, squint: 0.55, brow: 1, press: 0.85, frown: 0.3 };
+        await wait(ENOUGH[1] - ENOUGH[0] - 0.12, run); h.tremble = 0.5; h.sigh = 0; h.gazeY = 0; h.face = { smile: 0.75, squint: 0.8, brow: 1, frown: 0.12 };
+      })();
+      await Promise.all([hisLine('それだけで、いい', run), choke]); await wait(1.2, run);
     }
   }
   homeText(); await wait(0.6, run);
   $('fade').classList.add('on'); await wait(1.8, run);
   homeText('翌日。十九時すぎ。', 'mid'); await wait(2.4, run);
   homeText('「……あれ? 久しぶり!」', 'mid big'); if (!audio.speak('……あれ? 久しぶり!')) for (let k = 0; k < 6; k++) { audio.blip(false, 0.3, 0.6); await wait(0.12, run); }
-  await wait(2.6, run);
+  await wait(3.8, run);
   store.set(HOME_KEY, true); leaveHome();
   return reply;
 }
