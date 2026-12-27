@@ -86,6 +86,7 @@ export function createAudio() {
   // 口の形（第1・第2共鳴）: あ い う え お
   const MOUTH = [[720, 1180], [310, 2050], [340, 1150], [500, 1780], [480, 860]];
   const thump = (far = 0) => sample('shut', 0.95 * (1 - far), { cut: far > 0.15 ? 1500 : 0, echo: 0.8 }) || (burst(170, 0.22, 0.5 * (1 - far), 0, 'lowpass'), burst(900, 0.05, 0.14 * (1 - far)));
+  let said = null;
   return {
     start, pause,
     // far(0..1): 遠いほどこもった音になる。hard は相手の革靴で、自分より少し低く重い
@@ -98,7 +99,15 @@ export function createAudio() {
     // 声のある台詞。鳴らせたら長さ（秒）、声がない・まだ読めていない時は 0。far はドア越しなど
   speak(text, { pan = 0, far = 0, vol = 1 } = {}) {
     const n = 'v_' + VOICES[text]; hushVoice();
-    return sample(n, vol, { pan, cut: far ? 900 : 0, echo: 0.35 + far * 0.6, keep: true }) ? buf[n].duration : 0;
+    if (!sample(n, vol, { pan, cut: far ? 900 : 0, echo: 0.35 + far * 0.6, keep: true })) { said = null; return 0; }
+    said = { d: buf[n].getChannelData(0), sr: buf[n].sampleRate, t0: ctx.currentTime }; return buf[n].duration;
+  },
+  // いま声が出ている瞬間か。言葉が詰まった間は、口も止める
+  voicing() {
+    if (!said) return false;
+    const i = Math.floor((ctx.currentTime - said.t0) * said.sr), n = Math.floor(said.sr * 0.03); let e = 0;
+    for (let k = i; k < i + n; k += 4) e += (said.d[k] || 0) ** 2;
+    return Math.sqrt(e / (n / 4)) > 0.02;
   },
   hushVoice, now: () => (ctx ? ctx.currentTime : 0),
   // これから要りそうな台詞の声だけを読んでおき、過ぎた分は捨てる

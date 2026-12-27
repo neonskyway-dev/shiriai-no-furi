@@ -396,9 +396,10 @@ async function act(labels, run) {
   return picked;
 }
 async function hisLine(text, run, far = 0) {
-  game.home.talking = true; const sec = audio.speak(text, { far });
-  await typing(text, sec, 0.22, 0.065, (i) => { homeText(text, 'say', i); if (i % 2 && !sec) audio.blip(false, 0, 0.6); }, run);
-  game.home.talking = false; await wait(1.5, run);
+  // 声があるのは「それだけで、いい」だけ。ほかは文字と間だけで見せる
+  const h = game.home, sec = audio.speak(text, { far });
+  await typing(text, sec, sec ? 0.4 : 0.3, sec ? 0.1 : 0.085, (i) => { homeText(text, 'say', i); h.talking = sec ? audio.voicing() : /[ぁ-んァ-ヶ一-龠]/.test(text[i - 1]); }, run, () => { if (sec) h.talking = audio.voicing(); return true; });
+  h.talking = false; await wait(1.5, run);
 }
 async function atHome(id, run) {
   const h = game.home = { cut: true, view: 'dark', light: 0, door: 0, lock: 1, himX: 0, himTurn: 0, himWalk: 0, close: 0, still: false, bow: 0.12, gazeY: -0.2, sigh: 0, tremble: 0, step: 0, talking: false, face: { smile: 0.1, brow: 0.35 } };
