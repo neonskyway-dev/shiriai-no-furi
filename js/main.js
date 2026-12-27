@@ -1,5 +1,5 @@
 // 進行と画面。判定は logic.js、描画は world.js に任せる。
-import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, HOMECOMING, RECALL, WHAT_IF, ALL_SEEN, POST_LINES, NODES, FAREWELL, HOLD, NUDGES, DEFLECT_WARN, CHASE_LINES, COVER, COVER_NAMED, COACH, REMINDER, STARE, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
+import { ZONES, ENDINGS, TUNING, PASSERBY, GREET, HOMECOMING, RECALL, RECALL_NONE, WHAT_IF, ALL_SEEN, POST_LINES, NODES, FAREWELL, HOLD, NUDGES, DEFLECT_WARN, CHASE_LINES, COVER, COVER_NAMED, COACH, REMINDER, STARE, BLACKOUT, NOTICE, HOME_LINES, FORK, unease } from './data.js';
 import { createState, pickVariant, applyChoice, pickFarewell, tick, tryRun, tooClose, hesitate, chaseLine, atFork, applyFork, currentNode, canRun } from './logic.js';
 import { createWorld, PATH_LENGTH, ZONE_START, zoneAt, setRoute } from './world.js';
 import { createAudio } from './audio.js';
@@ -112,7 +112,7 @@ const HOME_VOICES = ['……ただいま', '……あ、すみません。部屋
 function preload(st) {
   const i = st.nodeIdx, near = [i, i + 1, ...(atFork(st) ? [FORK.detourNode] : [])].map((k) => currentNode({ ...st, nodeIdx: k })), zone = NODES[Math.min(i, NODES.length - 1)].zone;
   audio.want([...near.flatMap(linesOf), ...NUDGES.early, ...NUDGES.later, ...DEFLECT_WARN, '……聞いてる?', ...CHASE_LINES, ...st.leaked.map((f) => HOLD[f]),
-    ...(zone === 0 ? [REMINDER.line, PASSERBY.text, PASSERBY.stranger] : []), ...(zone === 0 || zone === 1 ? [BLACKOUT.text, BLACKOUT.again, GREET.text, GREET.stranger] : []),
+    ...(zone === 0 ? [REMINDER.line, PASSERBY.text, PASSERBY.stranger] : []), ...(zone === 2 ? [BLACKOUT.text, BLACKOUT.again] : []), ...(zone === 0 || zone === 1 ? [GREET.text, GREET.stranger] : []),
     ...(zone === 1 || zone === 2 ? [NOTICE.text, NOTICE.again, ...[COVER, ...COVER_NAMED].flatMap((c) => [c.text, c.stranger]), GREET.text, GREET.stranger] : []),
     ...(zone >= 2 ? [FORK.nudge, FORK.seen.fresh, FORK.seen.known, ...FAREWELL.map((f) => f.text)] : [])].filter(Boolean));
 }
@@ -135,13 +135,13 @@ async function conversation(run) {
     } else await wait(1.2, run);
     for (;;) {
       checkpoint(); preload(st);
+      if (atFork(st) && !st.seenDark) { st.seenDark = true; await blackout(run); }
       if (atFork(st)) { if (await fork(run)) return; continue; }
       if (st.nodeIdx === GREET.before && !st.greeted) { st.greeted = true; await greet(run); }
       const node = currentNode(st);
       if (!node) return;
       if (node.id === REMINDER.before && !st.seenNote) { st.seenNote = true; await reminder(run); }
       if (node.id === STARE.before && !st.seenStare) { st.seenStare = true; await stare(run); }
-      if (node.id === BLACKOUT.before && !st.seenDark) { st.seenDark = true; await blackout(run); }
       if (node.id === NOTICE.before && !st.seenNotice) { st.seenNotice = true; await notice(run); }
       const at = ZONE_START[node.zone] + node.at * ZONES[node.zone].length;
       await until(() => game.s >= at, run);
@@ -252,12 +252,13 @@ async function stare(run) {
   await say(STARE.back, run);
   await wait(0.9, run);
   clearLines(); game.stare = ''; game.meet = 0; game.lookTarget = 0; game.gaze = 0.25 + 0.75 * unease(game.st.used);
-  await wait(1.2, run);
+  await wait(0.6, run); hint(STARE.thought, 3.6);
+  await wait(2.4, run);
 }
 
 // 小道で、明かりが消える。戻った時には、彼がすぐ隣にいる。つかんでいるのは、自分の手
 async function blackout(run) {
-  await until(() => game.s >= at(1, BLACKOUT.at), run);
+  await until(() => game.s >= BLACKOUT.s, run);
   const lamp = (on) => $('dark').classList.toggle('on', !on);
   game.halt = true; game.lookTarget = 0; audio.click(false); lamp(false); await wait(0.09, run); lamp(true); await wait(0.22, run);
   audio.lampOff(); game.lampOut = true; lamp(false); audio.hush(11);
@@ -267,7 +268,7 @@ async function blackout(run) {
   game.clasp = true;
   await wait(1.3, run);
   await say(again() ? BLACKOUT.again : BLACKOUT.text, run);
-  audio.cloth(); game.look = game.lookTarget = 1; game.gaze = 1; game.revealHold = 3.4;
+  audio.cloth(); game.look = game.lookTarget = 1; game.gaze = 1; // 店の横で明るいので、顔には光を足さない
   await wait(1.2, run);
   clearLines(); audio.click(); lamp(true); await wait(0.07, run); lamp(false); await wait(0.13, run); lamp(true); game.lampOut = false; audio.unhush();
   await wait(1.5, run);
@@ -345,7 +346,7 @@ async function finish(id, fled = false) {
   if (game.phase !== 'play') return;
   calm(); game.phase = 'ending'; game.flee = fled; game.chase = false; game.pair = null; game.talking = false;
   const run = ++game.run;
-  pumpWaits(); closeChoices(); audio.want([...FAREWELL.map((f) => f.text), ...HOME_VOICES, HOMECOMING[id], ...game.st.leaked.map((f) => RECALL[f]).filter(Boolean)]);
+  pumpWaits(); closeChoices(); audio.want([...FAREWELL.map((f) => f.text), ...HOME_VOICES, HOMECOMING[id], ...game.st.leaked.map((f) => RECALL[f]).filter(Boolean), RECALL_NONE]);
   $('hud').classList.add('off');
   let quote = null;
   try {
@@ -447,6 +448,7 @@ async function atHome(id, run) {
     await hisLine('……ただいま', run);
     const told = game.st.leaked.filter((f) => RECALL[f] && !(f === 'mother' && id === 'farewell')); // 話したことを、1つだけ
     if (told.length) await hisLine(RECALL[told[Math.floor(Math.random() * told.length)]], run);
+    else if (!game.st.leaked.some((f) => RECALL[f])) await hisLine(RECALL_NONE, run);
     await hisLine(HOMECOMING[id], run);
     if (await act(['おかえり', '……どちら様ですか'], run)) {
       // 笑顔が抜けて、目を落とす。それから、他人用の笑顔をつくり直す
@@ -583,6 +585,7 @@ function applyDist() { $('dist').hidden = !showDist; $('opt-dist').checked = sho
 applyDist();
 $('opt-dist').addEventListener('change', (e) => { showDist = e.target.checked; applyDist(); try { localStorage.setItem(DIST_KEY, showDist ? '1' : '0'); } catch (err) { /* 同上 */ } });
 // 音を出せない時のための合図。足音の代わりに、走るボタンの文字で示す
+if (matchMedia('(pointer: coarse)').matches) $('run-label').textContent = '走る（長押し）'; // スマホにはキーボードがない
 const CUE_KEY = 'shiriai.showCue', RUN_LABEL = $('run-label').textContent;
 let showCue = store.get(CUE_KEY, false);
 $('opt-cue').checked = showCue;
@@ -675,7 +678,7 @@ function frame(now) {
   // 機嫌が悪くなると、ときどき歩調が乱れる
   if (playing && moving && game.unease > 0.4 && (game.stutter -= dt) <= 0) { game.stutter = 5 + Math.random() * 6; game.extraStep = 0.16; }
   const zoneNow = zoneIdx();
-  const buzzing = playing && zoneNow === 1 && !game.lampOut ? Math.exp(-(((game.s - ZONE_START[1] - 40) / 9) ** 2)) : 0; // 切れかけの街灯
+  const buzzing = playing && zoneNow === 1 && !game.lampOut ? Math.exp(-(((game.s - ZONE_START[1] - 40) / 9) ** 2)) : playing && zoneNow === 2 && !st.seenDark ? Math.exp(-(((game.s - BLACKOUT.s) / 7) ** 2)) : 0; // 切れかけの街灯
   audio.frame(dt, { lamp: buzzing, room: game.phase === 'home' && !!game.home && !$('fade').classList.contains('on'), crowd: game.phase === 'home' || game.phase === 'result' ? 0 : ZONES[zoneNow].crowd, attitude: st.attitude, zone: game.phase === 'play' ? zoneNow : -1,
     near: game.phase === 'play' ? (game.chase ? 0.45 : Math.max(0, (38 - game.shownDist) / 38)) : 0 });
 
@@ -700,7 +703,7 @@ function frame(now) {
   const show = game.turnPhase ? (game.turnPhase === 'dark' ? 0 : 1) : game.mode === 'face' || game.stare || game.revealHold > 0 ? 1 : brink && talk ? 0.85 : 0;
   // 顔の見え方。明るい所では普通の人。小道だけ影に沈み、街灯と自販機の前で少し戻る
   const near = (at, w) => Math.exp(-(((game.s - at) / w) ** 2));
-  const lit = game.turnPhase === 'dark' ? 0 : [1, 0.1 + 0.5 * near(ZONE_START[1] + 38, 5) + 0.4 * near(ZONE_START[1] + 61, 4), 0.75, 0.5, 0.75][zoneIdx()];
+  const lit = game.turnPhase === 'dark' ? 0 : game.clasp ? 0.15 : [1, 0.1 + 0.5 * near(ZONE_START[1] + 38, 5) + 0.4 * near(ZONE_START[1] + 61, 4), 0.75, 0.5, 0.75][zoneIdx()];
   game.faceLit += (lit - game.faceLit) * Math.min(1, dt * 1.2);
   game.reveal += (show - game.reveal) * Math.min(1, dt * (show > game.reveal ? 5 : 1.6));
 

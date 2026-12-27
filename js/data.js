@@ -230,7 +230,7 @@ export const NODES = [
     variants: [{ uses: [], text: '家、もうすぐだよね。送ってくよ' }],
     choices: [
       { type: 'agree',   text: '大丈夫です、公園まで行かないくらいなんで', leaks: ['homeDirection'],
-        reply: { uses: ['homeDirection'], text: '公園の手前ね。うん、分かった' } },
+        reply: 'うん。……知ってる' },
       { type: 'deflect', text: 'まだ少し歩きます', reply: 'じゃあ、まだ話せるね' },
       { type: 'deny',    text: 'ここで結構です。ここで別れましょう', reply: 'ここで? ……もうちょっとだけ、いいでしょ' },
       { type: 'callout', callout: 'strong', text: '「あの、すみません!」（店の中へ）', reply: '' },
@@ -300,7 +300,7 @@ export const NODES = [
     choices: [
       { type: 'agree',   text: 'ちょっと、寄りたいところがあって', reply: 'そうなんだ。……言ってくれればいいのに' },
       { type: 'deflect', text: 'こっちのほうが、明るいので', reply: '……明るいほうが、安心?' },
-      { type: 'deny',    text: '家の場所は、知られたくないので', reply: '……そっか。うん、いいよ。言わなくて' },
+      { type: 'deny',    text: '家までは、ついてこないでください', reply: '……そっか。うん。近くまでにする' },
       { type: 'callout', callout: 'weak', text: '（明かりの下を歩く人に目を向ける）', reply: '知り合い? ……違うか' },
     ],
   },
@@ -354,10 +354,10 @@ export const REMINDER = {
 // 小道に入ってすぐ、音も足も止まり、彼が知らないはずの家の場所を口にする。
 // except に書いた事実だけは、漏らされていなくても言う。uses の決まりの例外はここだけにする
 export const STARE = { before: 'a2', hold: 3, after: 1, except: ['homeDirection'],
-  variants: [{ uses: ['name'], text: '……佐伯さんって、公園の手前だよね' }, { uses: [], text: '公園の手前だよね、家' }], back: 'ごめん、行こうか' };
+  variants: [{ uses: ['name'], text: '……佐伯さんって、公園の手前だよね' }, { uses: [], text: '公園の手前だよね、家' }], back: 'ごめん、行こうか', thought: '……家の場所なんて、言ってない。' };
 
-// 小道の途中で、街灯が消える。初回は怖く、真相を知ると、体だけが彼を覚えていたと分かる
-export const BLACKOUT = { before: 'a3', at: 0.6, dark: '街灯が、消えた。', text: '……大丈夫。ここにいるよ', again: '……大丈夫。ここにいるよ。いつも', thought: '気づくと、彼の袖をつかんでいた。……自分から?' };
+// 家の近くの角の手前で、通りの明かりが消える。初回は怖く、真相を知ると、体だけが彼を覚えていたと分かる
+export const BLACKOUT = { s: 223, dark: '通りの明かりが、ぜんぶ消えた。', text: '……大丈夫。ここにいるよ', again: '……大丈夫。ここにいるよ。いつも', thought: '気づくと、彼の袖をつかんでいた。……自分から?' };
 
 // 商店街の立て看板。書いてあるのは、自分のこと
 export const NOTICE = {
@@ -408,6 +408,9 @@ export const RECALL = {
   livesAlone: '誰も待ってないって言われるの、毎回ちょっと効くなあ',
   mother: 'お母さんの腰、もう良くなったよ。……先週、一緒に会いに行ったんだ',
 };
+
+// 何も漏らさなかった人へ。用心したことを責めず、わかっている
+export const RECALL_NONE = 'あんまり、話してくれなかったね。……うん。知らない人だもんね';
 
 // 結果画面の最後の一文。まだ見ていない夜を、1つだけ思わせる
 export const WHAT_IF = {
